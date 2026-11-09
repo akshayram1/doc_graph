@@ -1,300 +1,336 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { NewChatDialog, UploadDialog } from '@/components/Dialogs';
-import {
-  createChat,
-  deleteChat,
-  deleteGraph,
-  getBackendStatus,
-  listChats,
-  listGraphs,
-  type BackendStatus,
-  type ChatSummary,
-  type GraphInfo,
-} from '@/lib/api';
-import { plural, timeAgo } from '@/lib/format';
+import { useEffect, useRef, useState } from 'react';
+import TopNav from '@/components/TopNav';
+import { listChats, listGraphs } from '@/lib/api';
 
-export default function Workspace() {
-  const router = useRouter();
-  const [graphs, setGraphs] = useState<GraphInfo[] | null>(null);
-  const [chats, setChats] = useState<ChatSummary[]>([]);
-  const [status, setStatus] = useState<BackendStatus | null | undefined>(undefined);
-  const [error, setError] = useState<string | null>(null);
-  const [picked, setPicked] = useState<string[]>([]);
-  const [showUpload, setShowUpload] = useState(false);
-  const [newChatWith, setNewChatWith] = useState<string[] | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+// ---------------------------------------------------------------- hero network art
 
-  const refresh = useCallback(async () => {
-    const [graphsResult, chatsResult] = await Promise.allSettled([listGraphs(), listChats()]);
-    if (graphsResult.status === 'fulfilled') {
-      setGraphs(graphsResult.value);
-    } else {
-      setGraphs([]);
-    }
-    if (chatsResult.status === 'fulfilled') {
-      setChats(chatsResult.value);
-    }
-    const failed = [graphsResult, chatsResult].find((result) => result.status === 'rejected');
-    if (failed?.status === 'rejected') {
-      const cause = failed.reason;
-      setError(cause instanceof Error ? cause.message : 'Could not reach the API');
-    } else {
-      setError(null);
-    }
-  }, []);
+const NODES = [
+  { x: 60, y: 310, r: 9, c: '#818cf8' },
+  { x: 150, y: 190, r: 12, c: '#2dd4bf' },
+  { x: 245, y: 285, r: 8, c: '#fbbf24' },
+  { x: 330, y: 150, r: 11, c: '#818cf8' },
+  { x: 445, y: 235, r: 8, c: '#2dd4bf' },
+  { x: 265, y: 80, r: 9, c: '#2dd4bf' },
+  { x: 425, y: 55, r: 10, c: '#fbbf24' },
+  { x: 470, y: 325, r: 12, c: '#818cf8' },
+  { x: 135, y: 55, r: 7, c: '#fbbf24' },
+  { x: 350, y: 335, r: 8, c: '#2dd4bf' },
+];
+
+const EDGES: Array<[number, number]> = [
+  [0, 1],
+  [0, 2],
+  [1, 2],
+  [1, 5],
+  [2, 3],
+  [2, 9],
+  [3, 4],
+  [3, 6],
+  [4, 7],
+  [5, 6],
+  [5, 8],
+  [7, 9],
+  [3, 7],
+];
+
+function HeroGraph() {
+  return (
+    <svg className="land-svg" viewBox="0 0 520 400" aria-hidden>
+      {EDGES.map(([a, b], i) => (
+        <line
+          key={i}
+          className="land-edge"
+          x1={NODES[a].x}
+          y1={NODES[a].y}
+          x2={NODES[b].x}
+          y2={NODES[b].y}
+          style={{ animationDelay: `${i * -0.22}s` }}
+        />
+      ))}
+      {NODES.map((n, i) => (
+        <g key={i} className="land-node" style={{ animationDelay: `${i * -0.45}s` }}>
+          <circle cx={n.x} cy={n.y} r={n.r * 2.1} fill={n.c} opacity={0.14} />
+          <circle cx={n.x} cy={n.y} r={n.r} fill={n.c} />
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+// ---------------------------------------------------------------- count-up hook
+
+function useCountUp(target: number | null, duration = 900): number {
+  const [value, setValue] = useState(0);
+  const current = useRef(0);
 
   useEffect(() => {
-    void refresh();
-    void getBackendStatus().then(setStatus);
-  }, [refresh]);
+    if (target === null) return;
+    const from = current.current;
+    const start = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const next = Math.round(from + (target - from) * eased);
+      setValue(next);
+      if (t < 1) {
+        raf = requestAnimationFrame(tick);
+      } else {
+        current.current = target;
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, duration]);
 
-  const graphById = useMemo(() => new Map((graphs ?? []).map((g) => [g.id, g])), [graphs]);
+  return value;
+}
 
-  const quickChat = async (ids: string[]) => {
-    const chat = await createChat(ids);
-    router.push(`/chat/${chat.id}`);
+// ---------------------------------------------------------------- content
+
+const STEPS = [
+  {
+    title: 'Upload',
+    text: 'Drop in a PDF or CSV. Every file becomes its own document graph — nothing gets mixed together.',
+  },
+  {
+    title: 'Extract',
+    text: 'An AI model reads the file, finds the entities and the relations between them, and stores the graph in Qdrant.',
+  },
+  {
+    title: 'Chat & explore',
+    text: 'Ask anything across one or many documents. Answers cite the graph nodes they came from.',
+  },
+];
+
+const FEATURES = [
+  {
+    icon: '🧠',
+    tint: '#eef0ff',
+    title: 'AI entity extraction',
+    text: 'People, courses, companies, skills, concepts — the model maps what is inside your file and how everything connects.',
+  },
+  {
+    icon: '🕸️',
+    tint: '#ecfdf5',
+    title: 'Merged graph views',
+    text: 'Graphs stay per-document, but select any mix of files and shared entities bridge the graphs automatically.',
+  },
+  {
+    icon: '💬',
+    tint: '#fffbeb',
+    title: 'Grounded answers',
+    text: 'Replies are built from retrieved graph nodes, and every source is one click away in the explorer.',
+  },
+  {
+    icon: '⚡',
+    tint: '#eef0ff',
+    title: 'Instant retrieval',
+    text: 'A BM25 index over all your graphs surfaces the right nodes, even inside long documents.',
+  },
+];
+
+// ---------------------------------------------------------------- page
+
+export default function Home() {
+  const heroRef = useRef<HTMLElement | null>(null);
+  const [stats, setStats] = useState<{ docs: number; nodes: number; links: number; chats: number } | null>(null);
+
+  useEffect(() => {
+    Promise.all([listGraphs(), listChats()])
+      .then(([g, c]) =>
+        setStats({
+          docs: g.length,
+          nodes: g.reduce((sum, x) => sum + x.node_count, 0),
+          links: g.reduce((sum, x) => sum + x.edge_count, 0),
+          chats: c.length,
+        })
+      )
+      .catch(() => setStats({ docs: 0, nodes: 0, links: 0, chats: 0 }));
+  }, []);
+
+  // Reveal-on-scroll for the lower sections.
+  useEffect(() => {
+    const els = Array.from(document.querySelectorAll('[data-reveal]'));
+    if (!('IntersectionObserver' in window)) {
+      els.forEach((el) => el.classList.add('in'));
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('in');
+            io.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12 }
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
+
+  const docsUp = useCountUp(stats?.docs ?? null);
+  const nodesUp = useCountUp(stats?.nodes ?? null);
+  const linksUp = useCountUp(stats?.links ?? null);
+  const chatsUp = useCountUp(stats?.chats ?? null);
+
+  const heroStats = [
+    { label: 'Documents', value: stats === null ? null : docsUp },
+    { label: 'Nodes', value: stats === null ? null : nodesUp },
+    { label: 'Links', value: stats === null ? null : linksUp },
+    { label: 'Chats', value: stats === null ? null : chatsUp },
+  ];
+
+  const trackPointer = (e: React.PointerEvent<HTMLElement>) => {
+    const el = heroRef.current;
+    if (!el) return;
+    const box = el.getBoundingClientRect();
+    el.style.setProperty('--mx', ((e.clientX - box.left) / box.width - 0.5).toFixed(3));
+    el.style.setProperty('--my', ((e.clientY - box.top) / box.height - 0.5).toFixed(3));
   };
 
-  const removeGraph = async (g: GraphInfo) => {
-    if (!window.confirm(`Delete “${g.name}” and its ${g.node_count} nodes? Chats keep their messages but lose this graph.`)) return;
-    await deleteGraph(g.id);
-    setPicked((prev) => prev.filter((id) => id !== g.id));
-    await refresh();
+  const resetPointer = () => {
+    const el = heroRef.current;
+    if (!el) return;
+    el.style.setProperty('--mx', '0');
+    el.style.setProperty('--my', '0');
   };
-
-  const removeChat = async (c: ChatSummary) => {
-    if (!window.confirm(`Delete the chat “${c.title}”?`)) return;
-    await deleteChat(c.id);
-    await refresh();
-  };
-
-  const togglePick = (id: string) =>
-    setPicked((prev) => (prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]));
 
   return (
     <div className="app">
-      <header className="topbar">
-        <Link href="/" className="brand">
-          <span className="brand-mark" aria-hidden>
-            <i />
-            <i />
-            <i />
-          </span>
-          Finsk
-        </Link>
-        <nav className="topbar-nav">
-          <Link href="/graph" className="btn btn-ghost btn-sm">
-            Graph explorer
-          </Link>
-          <span className={`status-pill ${status ? 'ok' : status === null ? 'down' : ''}`}>
-            <span className="dot" />
-            {status === undefined ? 'Checking…' : status ? 'API online' : 'API offline'}
-          </span>
-        </nav>
-      </header>
+      <TopNav />
 
-      <main className="workspace">
-        <section className="ws-hero">
-          <div>
-            <h1>Chat with your documents</h1>
-            <p className="muted">
-              Every upload becomes its own knowledge graph. Open a chat on one graph, or select several and ask
-              across them.
+      {/* hero */}
+      <section className="land-hero" ref={heroRef} onPointerMove={trackPointer} onPointerLeave={resetPointer}>
+        <div className="land-dots" aria-hidden />
+        <div className="land-blob land-blob-a" aria-hidden />
+        <div className="land-blob land-blob-b" aria-hidden />
+
+        <div className="land-hero-inner">
+          <div className="land-copy">
+            <span className="land-badge" data-hero style={{ animationDelay: '0.02s' }}>
+              🎓 Final year project · AI knowledge graphs
+            </span>
+            <h1 data-hero style={{ animationDelay: '0.1s' }}>
+              Your documents, as <span className="land-grad">living graphs</span> you can chat with.
+            </h1>
+            <p className="land-lead" data-hero style={{ animationDelay: '0.18s' }}>
+              Finsk reads your PDFs and CSVs, extracts the entities and relations inside, and turns them into a
+              visual knowledge graph — then answers your questions with every source one click away.
             </p>
-          </div>
-          <div className="ws-hero-actions">
-            <button type="button" className="btn btn-ghost" onClick={() => setShowUpload(true)}>
-              ＋ Add document
-            </button>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => setNewChatWith(picked)}
-              disabled={!graphs || graphs.length === 0}
-            >
-              New chat
-            </button>
-          </div>
-        </section>
-
-        {error && <div className="alert alert-error">{error}</div>}
-        {notice && (
-          <div className="alert alert-ok" onClick={() => setNotice(null)}>
-            {notice}
-          </div>
-        )}
-
-        <div className="ws-grid">
-          {/* Documents */}
-          <section className="ws-section">
-            <div className="ws-section-head">
-              <h2>
-                Document graphs <span className="count">{graphs?.length ?? 0}</span>
-              </h2>
-              {picked.length > 0 && (
-                <div className="pick-bar">
-                  <span>{picked.length} selected</span>
-                  <button type="button" className="btn btn-sm btn-ghost" onClick={() => setPicked([])}>
-                    Clear
-                  </button>
-                  <Link className="btn btn-sm btn-ghost" href={`/graph?ids=${picked.join(',')}`}>
-                    View together
-                  </Link>
-                  <button type="button" className="btn btn-sm" onClick={() => void quickChat(picked)}>
-                    Chat with {picked.length > 1 ? `these ${picked.length}` : 'this'}
-                  </button>
+            <div className="land-cta" data-hero style={{ animationDelay: '0.26s' }}>
+              <Link href="/documents" className="btn btn-lg">
+                ＋ Add a document
+              </Link>
+              <Link href="/graph" className="btn btn-lg btn-glass">
+                Explore a graph →
+              </Link>
+            </div>
+            <dl className="land-stats" data-hero style={{ animationDelay: '0.34s' }}>
+              {heroStats.map((stat) => (
+                <div key={stat.label} className="land-stat">
+                  <dd>{stat.value === null ? '…' : stat.value}</dd>
+                  <dt>{stat.label}</dt>
                 </div>
-              )}
+              ))}
+            </dl>
+          </div>
+
+          <div data-hero style={{ animationDelay: '0.2s' }}>
+            <div className="land-svg-wrap">
+              <HeroGraph />
             </div>
-
-            <div className="doc-grid">
-              {graphs === null &&
-                [0, 1].map((i) => <div key={i} className="doc-card skeleton" aria-hidden />)}
-
-              {graphs?.map((g) => {
-                const on = picked.includes(g.id);
-                const chatCount = chats.filter((c) => c.graph_ids.includes(g.id)).length;
-                return (
-                  <article
-                    key={g.id}
-                    className={`doc-card ${on ? 'is-picked' : ''}`}
-                    style={{ ['--doc' as string]: g.color }}
-                  >
-                    <button
-                      type="button"
-                      className="doc-check"
-                      onClick={() => togglePick(g.id)}
-                      aria-pressed={on}
-                      aria-label={`Select ${g.name}`}
-                      title="Select to chat with several documents at once"
-                    >
-                      {on ? '✓' : ''}
-                    </button>
-                    <div className="doc-card-body" onClick={() => togglePick(g.id)}>
-                      <span className="doc-chip">{/\.([a-z0-9]{1,5})$/i.exec(g.filename)?.[1].toUpperCase() ?? 'DOC'}</span>
-                      <h3>{g.name}</h3>
-                      <p className="muted doc-file" title={g.filename}>
-                        {g.filename}
-                      </p>
-                      <div className="doc-stats">
-                        <span>
-                          <b>{g.node_count}</b> nodes
-                        </span>
-                        <span>
-                          <b>{g.edge_count}</b> links
-                        </span>
-                        <span>
-                          <b>{chatCount}</b> {chatCount === 1 ? 'chat' : 'chats'}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="doc-actions">
-                      <button type="button" className="btn btn-sm" onClick={() => void quickChat([g.id])}>
-                        Chat
-                      </button>
-                      <Link className="btn btn-sm btn-ghost" href={`/graph?ids=${g.id}`}>
-                        Graph
-                      </Link>
-                      <button type="button" className="btn btn-sm btn-danger" onClick={() => void removeGraph(g)}>
-                        Delete
-                      </button>
-                      <span className="spacer" />
-                      <span className="muted tiny">{timeAgo(g.created_at)}</span>
-                    </div>
-                  </article>
-                );
-              })}
-
-              {graphs && (
-                <button type="button" className="doc-card doc-add" onClick={() => setShowUpload(true)}>
-                  <span className="doc-add-icon">＋</span>
-                  <strong>Add document</strong>
-                  <span className="muted">PDF or CSV → knowledge graph</span>
-                </button>
-              )}
-            </div>
-          </section>
-
-          {/* Chats */}
-          <section className="ws-section">
-            <div className="ws-section-head">
-              <h2>
-                Chats <span className="count">{chats.length}</span>
-              </h2>
-              <button
-                type="button"
-                className="btn btn-sm btn-ghost"
-                onClick={() => setNewChatWith(picked)}
-                disabled={!graphs || graphs.length === 0}
-              >
-                ＋ New
-              </button>
-            </div>
-
-            {chats.length === 0 ? (
-              <div className="empty-card">
-                <strong>No chats yet</strong>
-                <p className="muted">
-                  {graphs && graphs.length > 0
-                    ? 'Start one on a document, or select a few documents and chat across them.'
-                    : 'Add a document to get started.'}
-                </p>
-              </div>
-            ) : (
-              <ul className="chat-list">
-                {chats.map((c) => (
-                  <li key={c.id}>
-                    <Link href={`/chat/${c.id}`} className="chat-row">
-                      <div className="chat-row-top">
-                        <strong className="chat-row-title">{c.title}</strong>
-                        <span className="muted tiny">{timeAgo(c.updated_at)}</span>
-                      </div>
-                      {c.last_message && <p className="chat-row-last muted">{c.last_message.replace(/[*#`_]/g, '')}</p>}
-                      <div className="chat-row-docs">
-                        {c.graph_ids.length === 0 && <span className="muted tiny">No graph selected</span>}
-                        {c.graph_ids.map((id) => {
-                          const g = graphById.get(id);
-                          return g ? (
-                            <span key={id} className="mini-doc" style={{ ['--doc' as string]: g.color }}>
-                              {g.name}
-                            </span>
-                          ) : null;
-                        })}
-                        <span className="spacer" />
-                        <span className="muted tiny">{plural(c.message_count, 'message')}</span>
-                      </div>
-                    </Link>
-                    <button type="button" className="btn btn-sm btn-danger chat-row-del" onClick={() => void removeChat(c)}>
-                      Delete
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          </div>
         </div>
-      </main>
+      </section>
 
-      {showUpload && (
-        <UploadDialog
-          onClose={() => setShowUpload(false)}
-          onUploaded={(result) => {
-            setShowUpload(false);
-            setNotice(
-              `“${result.graph.name}” is ready: ${result.extracted_nodes} nodes, ${result.graph.edge_count} links.`
-            );
-            setPicked((prev) => [...prev, result.graph.id]);
-            void refresh();
-          }}
-        />
-      )}
-      {newChatWith && graphs && (
-        <NewChatDialog graphs={graphs} initial={newChatWith} onClose={() => setNewChatWith(null)} />
-      )}
+      {/* how it works */}
+      <section className="land-band" data-reveal>
+        <div className="land-wrap">
+          <h2>How it works</h2>
+          <p className="land-sub muted">Three steps from a raw file to an answer you can trust.</p>
+          <div className="land-steps">
+            {STEPS.map((step, i) => (
+              <article className="land-step" key={step.title}>
+                <span className="step-num">{String(i + 1).padStart(2, '0')}</span>
+                <h3>{step.title}</h3>
+                <p className="muted">{step.text}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* features */}
+      <section className="land-band" data-reveal>
+        <div className="land-wrap">
+          <h2>What Finsk does</h2>
+          <p className="land-sub muted">A small stack with one goal: make your documents answerable.</p>
+          <div className="land-features">
+            {FEATURES.map((feature) => (
+              <article className="land-feature" key={feature.title}>
+                <span className="feat-icon" style={{ background: feature.tint }} aria-hidden>
+                  {feature.icon}
+                </span>
+                <h3>{feature.title}</h3>
+                <p className="muted">{feature.text}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* quick access */}
+      <section className="land-band" data-reveal>
+        <div className="land-wrap">
+          <h2>Jump in</h2>
+          <p className="land-sub muted">Everything lives one click away.</p>
+          <div className="land-cards">
+            <Link href="/documents" className="land-card">
+              <span className="hub-icon" aria-hidden>
+                📄
+              </span>
+              <h3>Documents</h3>
+              <p className="muted">Upload and manage your files.</p>
+              <span className="go">
+                {stats === null ? '…' : `${stats.docs} ${stats.docs === 1 ? 'document' : 'documents'}`} <i>→</i>
+              </span>
+            </Link>
+            <Link href="/chats" className="land-card">
+              <span className="hub-icon" aria-hidden>
+                💬
+              </span>
+              <h3>Chats</h3>
+              <p className="muted">Conversations grounded in your graphs.</p>
+              <span className="go">
+                {stats === null ? '…' : `${stats.chats} ${stats.chats === 1 ? 'chat' : 'chats'}`} <i>→</i>
+              </span>
+            </Link>
+            <Link href="/graph" className="land-card">
+              <span className="hub-icon" aria-hidden>
+                🕸️
+              </span>
+              <h3>Graph explorer</h3>
+              <p className="muted">Drag, zoom and highlight the connections.</p>
+              <span className="go">
+                {stats === null ? '…' : `${stats.nodes} nodes · ${stats.links} links`} <i>→</i>
+              </span>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <footer className="land-footer">
+        <span>
+          <b>Finsk</b> — final year project · documents in, knowledge out
+        </span>
+        <span className="muted tiny">Next.js · FastAPI · Qdrant · Groq</span>
+      </footer>
     </div>
   );
 }

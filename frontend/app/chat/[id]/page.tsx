@@ -122,8 +122,11 @@ export default function ChatPage() {
         <button type="button" className="btn btn-block" onClick={() => setNewChat(true)}>
           ＋ New chat
         </button>
-        <Link href="/" className="sidebar-link">
-          ← All documents & chats
+        <Link href="/chats" className="sidebar-link">
+          ← All chats
+        </Link>
+        <Link href="/documents" className="sidebar-link">
+          ← Documents
         </Link>
         <div className="sidebar-label">Chats</div>
         <ul className="sidebar-list">
@@ -196,8 +199,8 @@ export default function ChatPage() {
         {error && !chat && (
           <div className="center-note">
             <strong>{error}</strong>
-            <button type="button" className="btn" onClick={() => router.push('/')}>
-              Back to workspace
+            <button type="button" className="btn" onClick={() => router.push('/chats')}>
+              Back to chats
             </button>
           </div>
         )}

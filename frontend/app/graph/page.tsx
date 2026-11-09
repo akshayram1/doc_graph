@@ -1,10 +1,10 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import DocToggleBar from '@/components/DocToggleBar';
 import GraphVisualizer from '@/components/GraphVisualizer';
+import TopNav from '@/components/TopNav';
 import { createChat, deleteGraph, listGraphs, type GraphInfo } from '@/lib/api';
 
 function Explorer() {
@@ -44,15 +44,8 @@ function Explorer() {
 
   return (
     <div className="explorer">
+      <TopNav />
       <header className="explorer-top">
-        <Link href="/" className="brand brand-sm">
-          <span className="brand-mark" aria-hidden>
-            <i />
-            <i />
-            <i />
-          </span>
-          Finsk
-        </Link>
         <DocToggleBar graphs={graphs} selected={ids} onChange={change} label="Showing" />
         <span className="spacer" />
         <button type="button" className="btn btn-sm btn-danger" disabled={ids.length === 0} onClick={() => void removeGraphs()}>
