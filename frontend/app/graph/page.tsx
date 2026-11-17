@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import DocToggleBar from '@/components/DocToggleBar';
 import GraphVisualizer from '@/components/GraphVisualizer';
+import { ConfirmDialog } from '@/components/Dialogs';
 import TopNav from '@/components/TopNav';
 import { createChat, deleteGraph, listGraphs, type GraphInfo } from '@/lib/api';
 
@@ -13,13 +14,14 @@ function Explorer() {
   const [graphs, setGraphs] = useState<GraphInfo[]>([]);
   const [ids, setIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [showConfirmDelete, setShowConfirmDelete] = useState(false);
 
   useEffect(() => {
     listGraphs()
       .then((g) => {
         setGraphs(g);
         const fromUrl = (params.get('ids') ?? '').split(',').filter((id) => g.some((x) => x.id === id));
-        setIds(fromUrl.length ? fromUrl : g.map((x) => x.id));
+        setIds(fromUrl);
       })
       .catch((cause) => setError(cause instanceof Error ? cause.message : 'Could not load graphs'));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -29,11 +31,9 @@ function Explorer() {
     router.replace(`/graph?ids=${next.join(',')}`, { scroll: false });
   };
 
-  const removeGraphs = async () => {
+  const handleExecuteDelete = async () => {
     const chosen = graphs.filter((graph) => ids.includes(graph.id));
     if (chosen.length === 0) return;
-    const label = chosen.length === 1 ? `“${chosen[0].name}”` : `${chosen.length} graphs`;
-    if (!window.confirm(`Delete ${label}? The nodes are removed from Qdrant. Chats keep their messages.`)) return;
     try {
       await Promise.all(chosen.map((graph) => deleteGraph(graph.id)));
       router.push('/');
@@ -42,13 +42,18 @@ function Explorer() {
     }
   };
 
+  const deleteLabel = () => {
+    const chosen = graphs.filter((graph) => ids.includes(graph.id));
+    return chosen.length === 1 ? `“${chosen[0].name}”` : `${chosen.length} graphs`;
+  };
+
   return (
     <div className="explorer">
       <TopNav />
       <header className="explorer-top">
         <DocToggleBar graphs={graphs} selected={ids} onChange={change} label="Showing" />
         <span className="spacer" />
-        <button type="button" className="btn btn-sm btn-danger" disabled={ids.length === 0} onClick={() => void removeGraphs()}>
+        <button type="button" className="btn btn-sm btn-danger" disabled={ids.length === 0} onClick={() => setShowConfirmDelete(true)}>
           {ids.length > 1 ? 'Delete graphs' : 'Delete graph'}
         </button>
         <button
@@ -61,13 +66,23 @@ function Explorer() {
         </button>
       </header>
       {error && <div className="alert alert-error">{error}</div>}
-      <div className="explorer-stage">
+      <div className="explorer-stage" style={{ position: 'relative' }}>
         <GraphVisualizer
           graphs={graphs}
           graphIds={ids}
           title={ids.length === 1 ? graphs.find((g) => g.id === ids[0])?.name ?? 'Graph' : `${ids.length} document graphs`}
         />
       </div>
+
+      {showConfirmDelete && (
+        <ConfirmDialog
+          title="Delete graph"
+          message={`Are you sure you want to delete ${deleteLabel()}? The nodes will be removed from vector storage. Chats keep their text messages but lose access to these graphs.`}
+          confirmLabel="Delete Graphs"
+          onConfirm={handleExecuteDelete}
+          onClose={() => setShowConfirmDelete(false)}
+        />
+      )}
     </div>
   );
 }

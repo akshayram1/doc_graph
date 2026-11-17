@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { createChat, uploadFile, type GraphInfo, type UploadResponse } from '@/lib/api';
 import { plural } from '@/lib/format';
+import { useProfileAndTasks } from '@/lib/useProfileAndTasks';
 
 function Modal({ title, subtitle, onClose, children }: { title: string; subtitle?: string; onClose: () => void; children: ReactNode }) {
   useEffect(() => {
@@ -32,7 +33,13 @@ function Modal({ title, subtitle, onClose, children }: { title: string; subtitle
 
 // ---------------------------------------------------------------- upload
 
-export function UploadDialog({ onClose, onUploaded }: { onClose: () => void; onUploaded: (result: UploadResponse) => void }) {
+export function UploadDialog({
+  onClose,
+  onUploaded,
+}: {
+  onClose: () => void;
+  onUploaded: (res: UploadResponse) => void;
+}) {
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState('');
   const [dragging, setDragging] = useState(false);
@@ -40,6 +47,7 @@ export function UploadDialog({ onClose, onUploaded }: { onClose: () => void; onU
   const [error, setError] = useState<string | null>(null);
   const [debug, setDebug] = useState<string[]>([]);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const { logProjectTask } = useProfileAndTasks();
 
   const pick = (f: File | undefined) => {
     if (!f) return;
@@ -62,6 +70,11 @@ export function UploadDialog({ onClose, onUploaded }: { onClose: () => void; onU
     try {
       const result = await uploadFile(file, name);
       setDebug([...(result.debug ?? trace), `saved ${result.ingested_nodes} nodes in ${result.collection}`]);
+      logProjectTask(
+        'ingestion',
+        `Document Ingested: ${name || file.name}`,
+        `Extracted & indexed ${result.ingested_nodes} knowledge graph nodes into Qdrant (${result.collection})`
+      );
       onUploaded(result);
     } catch (cause) {
       const extra = cause instanceof Error && 'debug' in cause && Array.isArray((cause as { debug?: string[] }).debug)
@@ -165,6 +178,7 @@ export function NewChatDialog({
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { logProjectTask } = useProfileAndTasks();
 
   const toggle = (id: string) =>
     setSelected((prev) => (prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]));
@@ -174,7 +188,16 @@ export function NewChatDialog({
     setError(null);
     try {
       const chat = await createChat(selected, title);
+      logProjectTask(
+        'chat',
+        `Created Chat: "${chat.title}"`,
+        `Connected to ${selected.length} document graph${selected.length === 1 ? '' : 's'}`
+      );
       router.push(`/chat/${chat.id}`);
+      onClose();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('gm:chats-changed'));
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not create chat');
       setBusy(false);
@@ -182,65 +205,158 @@ export function NewChatDialog({
   };
 
   return (
-    <Modal title="New chat" subtitle="Choose which document graphs this chat answers from. You can change it later." onClose={onClose}>
-      <label className="field">
-        <span>Title (optional)</span>
-        <input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Named after your first question if left blank"
-          autoFocus
-        />
-      </label>
+    <Modal
+      title="Start a new chat"
+      subtitle="Select which document graphs to search and answer from."
+      onClose={busy ? () => {} : onClose}
+    >
+      <div className="new-chat-dialog-content">
+        <label className="field">
+          <span>Chat title (optional)</span>
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="e.g. Compare 2024 and 2025"
+            className="new-chat-title-input"
+          />
+        </label>
 
-      <div className="field">
-        <span>
-          Documents <em className="muted">· {selected.length} selected</em>
-        </span>
-        {graphs.length === 0 ? (
-          <p className="muted">Upload a document first.</p>
-        ) : (
-          <div className="pick-list">
+        <div className="field">
+          <div className="new-chat-docs-header">
+            <span>
+              Documents (<strong>{plural(selected.length, 'graph')} selected</strong>)
+            </span>
+            <div className="new-chat-quick-actions">
+              <button
+                type="button"
+                className="btn-link-action"
+                onClick={() => setSelected(graphs.map((g) => g.id))}
+                disabled={selected.length === graphs.length}
+              >
+                Select all
+              </button>
+              <span className="action-sep">·</span>
+              <button
+                type="button"
+                className="btn-link-action"
+                onClick={() => setSelected([])}
+                disabled={selected.length === 0}
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+
+          <div className="new-chat-picker-list">
+            {graphs.length === 0 && (
+              <p className="muted tiny" style={{ padding: '12px 0' }}>
+                No document graphs available. Add a document first.
+              </p>
+            )}
             {graphs.map((g) => {
               const on = selected.includes(g.id);
               return (
-                <button
-                  type="button"
+                <div
                   key={g.id}
-                  className={`pick ${on ? 'is-on' : ''}`}
-                  style={{ ['--doc' as string]: g.color }}
+                  className={`new-chat-picker-card ${on ? 'is-selected' : ''}`}
                   onClick={() => toggle(g.id)}
-                  aria-pressed={on}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === ' ' || e.key === 'Enter') {
+                      e.preventDefault();
+                      toggle(g.id);
+                    }
+                  }}
                 >
-                  <span className="pick-box" aria-hidden>
-                    {on ? '✓' : ''}
-                  </span>
-                  <span className="pick-body">
-                    <strong>{g.name}</strong>
-                    <span className="muted">
-                      {plural(g.node_count, 'node')} · {plural(g.edge_count, 'link')}
-                    </span>
-                  </span>
-                  <span className="pick-swatch" />
-                </button>
+                  <div className="picker-card-left">
+                    <span className="picker-color-dot" style={{ background: g.color }} />
+                    <div className="picker-info">
+                      <span className="picker-title" title={g.name}>{g.name}</span>
+                      <span className="picker-meta-count">
+                        {plural(g.node_count, 'node')} · {plural(g.edge_count, 'link')}
+                      </span>
+                    </div>
+                  </div>
+                  <div className={`picker-checkbox ${on ? 'is-checked' : ''}`}>
+                    {on && (
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    )}
+                  </div>
+                </div>
               );
             })}
           </div>
-        )}
+        </div>
+
+        {error && <div className="alert alert-error">{error}</div>}
+
+        <div className="modal-actions">
+          <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => void start()}
+            disabled={selected.length === 0 || busy}
+          >
+            {busy ? 'Creating chat…' : selected.length > 1 ? `Start chat (${selected.length} graphs)` : 'Start chat'}
+          </button>
+        </div>
       </div>
+    </Modal>
+  );
+}
 
-      {error && <div className="alert alert-error">{error}</div>}
+// ---------------------------------------------------------------- confirm delete dialog
 
+export function ConfirmDialog({
+  title = 'Confirm deletion',
+  message,
+  confirmLabel = 'Delete',
+  isDanger = true,
+  onConfirm,
+  onClose,
+}: {
+  title?: string;
+  message: string;
+  confirmLabel?: string;
+  isDanger?: boolean;
+  onConfirm: () => void | Promise<void>;
+  onClose: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+
+  const handleConfirm = async () => {
+    try {
+      setBusy(true);
+      await onConfirm();
+    } finally {
+      setBusy(false);
+      onClose();
+    }
+  };
+
+  return (
+    <Modal title={title} onClose={onClose}>
+      <div style={{ padding: '6px 0 20px', color: 'var(--ink-2)', fontSize: '14px', lineHeight: 1.6 }}>
+        {message}
+      </div>
       <div className="modal-actions">
-        <button type="button" className="btn btn-ghost" onClick={onClose}>
+        <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
           Cancel
         </button>
-        <button type="button" className="btn" onClick={() => void start()} disabled={busy || selected.length === 0}>
-          {busy
-            ? 'Creating…'
-            : selected.length > 1
-              ? `Chat with ${selected.length} graphs`
-              : 'Start chat'}
+        <button
+          type="button"
+          className={`btn ${isDanger ? 'btn-danger' : ''}`}
+          onClick={() => void handleConfirm()}
+          disabled={busy}
+          autoFocus
+        >
+          {busy ? 'Deleting…' : confirmLabel}
         </button>
       </div>
     </Modal>

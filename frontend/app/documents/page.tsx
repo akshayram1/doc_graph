@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import TopNav from '@/components/TopNav';
-import { UploadDialog } from '@/components/Dialogs';
+import { ConfirmDialog, UploadDialog } from '@/components/Dialogs';
+
 import {
   createChat,
   deleteGraph,
@@ -23,6 +24,7 @@ export default function DocumentsPage() {
   const [picked, setPicked] = useState<string[]>([]);
   const [showUpload, setShowUpload] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [graphToDelete, setGraphToDelete] = useState<GraphInfo | null>(null);
 
   const refresh = useCallback(async () => {
     const [graphsResult, chatsResult] = await Promise.allSettled([listGraphs(), listChats()]);
@@ -54,11 +56,19 @@ export default function DocumentsPage() {
     router.push(`/chat/${chat.id}`);
   };
 
-  const removeGraph = async (g: GraphInfo) => {
-    if (!window.confirm(`Delete “${g.name}” and its ${g.node_count} nodes? Chats keep their messages but lose this graph.`)) return;
-    await deleteGraph(g.id);
-    setPicked((prev) => prev.filter((id) => id !== g.id));
-    await refresh();
+  const handleConfirmDeleteGraph = async () => {
+    if (!graphToDelete) return;
+    const target = graphToDelete;
+    // Optimistic instant UI update
+    setGraphs((prev) => (prev ?? []).filter((x) => x.id !== target.id));
+    setPicked((prev) => prev.filter((id) => id !== target.id));
+    try {
+      await deleteGraph(target.id);
+      void refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not delete document');
+      void refresh();
+    }
   };
 
   const togglePick = (id: string) =>
@@ -101,7 +111,7 @@ export default function DocumentsPage() {
                   Clear
                 </button>
                 <Link className="btn btn-sm btn-ghost" href={`/graph?ids=${picked.join(',')}`}>
-                  View together
+                  {picked.length > 1 ? 'View together' : 'View graph'}
                 </Link>
                 <button type="button" className="btn btn-sm" onClick={() => void quickChat(picked)}>
                   Chat with {picked.length > 1 ? `these ${picked.length}` : 'this'}
@@ -158,7 +168,7 @@ export default function DocumentsPage() {
                     <Link className="btn btn-sm btn-ghost" href={`/graph?ids=${g.id}`}>
                       Graph
                     </Link>
-                    <button type="button" className="btn btn-sm btn-danger" onClick={() => void removeGraph(g)}>
+                    <button type="button" className="btn btn-sm btn-danger" onClick={() => setGraphToDelete(g)}>
                       Delete
                     </button>
                     <span className="spacer" />
@@ -167,14 +177,6 @@ export default function DocumentsPage() {
                 </article>
               );
             })}
-
-            {graphs && (
-              <button type="button" className="doc-card doc-add" onClick={() => setShowUpload(true)}>
-                <span className="doc-add-icon">＋</span>
-                <strong>Add document</strong>
-                <span className="muted">PDF or CSV → knowledge graph</span>
-              </button>
-            )}
           </div>
 
           {graphs !== null && graphs.length === 0 && !error && (
@@ -199,6 +201,17 @@ export default function DocumentsPage() {
           }}
         />
       )}
+
+      {graphToDelete && (
+        <ConfirmDialog
+          title="Delete document graph"
+          message={`Are you sure you want to delete “${graphToDelete.name}” and its ${graphToDelete.node_count} nodes? The nodes will be removed from vector storage. Chats keep their text messages but lose this document graph.`}
+          confirmLabel="Delete Document"
+          onConfirm={handleConfirmDeleteGraph}
+          onClose={() => setGraphToDelete(null)}
+        />
+      )}
+
     </div>
   );
 }

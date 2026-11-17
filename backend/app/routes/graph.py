@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.config import Settings, get_settings
+from app.routes.documents import clear_all_uploaded_files, delete_document_files
 from app.schemas import ClearResponse, GraphDeleteResponse, GraphInfo, GraphResponse
 from app.services import registry
 from app.services.store import clear_collection, delete_graph_nodes, ensure_collection, explain_store_error, fetch_graph
@@ -33,6 +34,8 @@ def delete_graph(graph_id: str) -> GraphDeleteResponse:
         raise HTTPException(status_code=404, detail="Graph not found")
     deleted = delete_graph_nodes(graph_id)
     registry.delete_graph(graph_id)
+    # Automatically clean up the physical uploaded file(s) from disk
+    delete_document_files(graph_id)
     return GraphDeleteResponse(id=graph_id, deleted_nodes=deleted)
 
 
@@ -48,4 +51,5 @@ def graph(
 @router.delete("/graph", response_model=ClearResponse)
 def delete_everything(settings: Settings = Depends(get_settings)) -> ClearResponse:
     deleted = clear_collection()
+    clear_all_uploaded_files()
     return ClearResponse(deleted=deleted, collection=settings.qdrant_collection)

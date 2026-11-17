@@ -10,13 +10,16 @@ function apiBase(): string {
 }
 
 export type BackendStatus = {
-  app: string;
-  environment: string;
-  status: string;
-  timestamp: string;
-  collection: string;
-  qdrantConfigured: boolean;
-  chatConfigured: boolean;
+  app?: string;
+  app_name?: string;
+  environment?: string;
+  status?: string;
+  timestamp?: string;
+  collection?: string;
+  qdrant_collection?: string;
+  qdrant_nodes_count?: number;
+  qdrantConfigured?: boolean;
+  chatConfigured?: boolean;
 };
 
 /** One uploaded document = one graph. */
@@ -57,7 +60,7 @@ export type SearchHit = {
   graph_id: string;
   label: string;
   type: string;
-  text: string;
+  text?: string;
   score: number;
 };
 
@@ -77,7 +80,7 @@ export type ChatSummary = {
   created_at: string;
   updated_at: string;
   message_count: number;
-  last_message: string;
+  last_message?: string;
 };
 
 export type ChatSession = {
@@ -96,13 +99,13 @@ export type ChatTurn = {
 
 export type UploadResponse = {
   graph: GraphInfo;
-  extracted_nodes: number;
+  extracted_nodes?: number;
   ingested_nodes: number;
-  collection: string;
+  collection?: string;
   debug?: string[];
 };
 
-export type ApiFailure = Error & { debug: string[] };
+export type ApiFailure = Error & { debug?: string[] };
 
 function asFailure(message: string, debug: string[] = []): ApiFailure {
   const error = new Error(message) as ApiFailure;
@@ -131,19 +134,64 @@ async function readError(response: Response): Promise<ApiFailure> {
   return asFailure(`Request failed (${response.status})`);
 }
 
+// ------------------------------------------------------------ client-side cache & deduplication
+const apiCache = new Map<string, { time: number; data: unknown }>();
+const inFlight = new Map<string, Promise<unknown>>();
+const CACHE_TTL_MS = 15000; // 15 seconds in-memory cache for ultra-fast tab navigation
+
+export function clearClientApiCache() {
+  apiCache.clear();
+  inFlight.clear();
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(`${apiBase()}${path}`, { cache: 'no-store', ...init });
-  } catch {
-    throw new Error(
-      'Cannot reach the API. On Windows, stop the app and start it again with run.bat so the backend is running on http://127.0.0.1:8000.'
-    );
+  const method = (init?.method || 'GET').toUpperCase();
+  const isGet = method === 'GET';
+
+  // Invalidate cache on mutations
+  if (!isGet) {
+    clearClientApiCache();
   }
-  if (!response.ok) {
-    throw await readError(response);
+
+  // Check client cache for GET requests
+  if (isGet) {
+    const cached = apiCache.get(path);
+    if (cached && Date.now() - cached.time < CACHE_TTL_MS) {
+      return cached.data as T;
+    }
+
+    // Deduplicate identical simultaneous in-flight requests (e.g. TopNav + Page mounting together)
+    const existing = inFlight.get(path);
+    if (existing) {
+      return existing as Promise<T>;
+    }
   }
-  return response.json();
+
+  const exec = (async (): Promise<T> => {
+    let response: Response;
+    try {
+      response = await fetch(`${apiBase()}${path}`, { cache: 'no-store', ...init });
+    } catch {
+      throw new Error(
+        'Cannot reach the API. On Windows, stop the app and start it again with run.bat so the backend is running on http://127.0.0.1:8000.'
+      );
+    }
+    if (!response.ok) {
+      throw await readError(response);
+    }
+    const data = await response.json();
+    if (isGet) {
+      apiCache.set(path, { time: Date.now(), data });
+    }
+    return data as T;
+  })();
+
+  if (isGet) {
+    inFlight.set(path, exec as Promise<unknown>);
+    exec.finally(() => inFlight.delete(path));
+  }
+
+  return exec;
 }
 
 function json(method: string, body: unknown): RequestInit {
@@ -166,14 +214,17 @@ export async function getBackendStatus(): Promise<BackendStatus | null> {
 
 export const listGraphs = () => request<GraphInfo[]>('/api/graphs');
 
-export const deleteGraph = (id: string) =>
-  request<{ id: string; deleted_nodes: number }>(`/api/graphs/${id}`, { method: 'DELETE' });
+export const deleteGraph = (id: string) => {
+  clearClientApiCache();
+  return request<{ id: string; deleted_nodes: number }>(`/api/graphs/${id}`, { method: 'DELETE' });
+};
 
 /** Merged graph for the given documents. An empty list returns an empty graph. */
 export const getGraph = (graphIds: string[]) =>
   request<GraphData>(`/api/graph?graph_ids=${encodeURIComponent(graphIds.join(','))}`);
 
 export function uploadFile(file: File, name?: string): Promise<UploadResponse> {
+  clearClientApiCache();
   const formData = new FormData();
   formData.append('file', file);
   if (name?.trim()) formData.append('name', name.trim());
@@ -186,14 +237,65 @@ export const listChats = () => request<ChatSummary[]>('/api/chats');
 
 export const getChat = (id: string) => request<ChatSession>(`/api/chats/${id}`);
 
-export const createChat = (graphIds: string[], title?: string) =>
-  request<ChatSession>('/api/chats', json('POST', { graph_ids: graphIds, title }));
+export const createChat = (graphIds: string[], title?: string) => {
+  clearClientApiCache();
+  return request<ChatSession>('/api/chats', json('POST', { graph_ids: graphIds, title }));
+};
 
-export const updateChat = (id: string, patch: { title?: string; graph_ids?: string[] }) =>
-  request<ChatSession>(`/api/chats/${id}`, json('PATCH', patch));
+export const updateChat = (id: string, patch: { title?: string; graph_ids?: string[] }) => {
+  clearClientApiCache();
+  return request<ChatSession>(`/api/chats/${id}`, json('PATCH', patch));
+};
 
-export const deleteChat = (id: string) =>
-  request<{ id: string }>(`/api/chats/${id}`, { method: 'DELETE' });
+export const deleteChat = (id: string) => {
+  clearClientApiCache();
+  return request<{ id: string }>(`/api/chats/${id}`, { method: 'DELETE' });
+};
 
 export const sendChatMessage = (id: string, message: string, graphIds?: string[]) =>
   request<ChatTurn>(`/api/chats/${id}/messages`, json('POST', { message, graph_ids: graphIds }));
+
+export type DocumentPreviewData = {
+  id: string;
+  name: string;
+  filename: string;
+  color: string;
+  node_count: number;
+  edge_count: number;
+  created_at: string;
+  has_file: boolean;
+  file_type: 'pdf' | 'csv' | null;
+  file_size?: number;
+  file_url?: string;
+  type_counts: Record<string, number>;
+  nodes: Array<{
+    uid: string;
+    key: string;
+    label: string;
+    type: string;
+    text: string;
+  }>;
+  edges_count: number;
+};
+
+export type CsvPreviewData = {
+  columns: string[];
+  rows: string[][];
+  total_rows: number;
+};
+
+export const getDocumentPreview = (graphId: string) =>
+  request<DocumentPreviewData>(`/api/documents/${graphId}/preview`);
+
+export const getDocumentCsvData = (graphId: string) =>
+  request<CsvPreviewData>(`/api/documents/${graphId}/csv-data`);
+
+export const attachDocumentFile = async (graphId: string, file: File) => {
+  clearClientApiCache();
+  const form = new FormData();
+  form.append('file', file);
+  return request<{ status: string; file_url: string }>(`/api/documents/${graphId}/attach-file`, {
+    method: 'POST',
+    body: form,
+  });
+};

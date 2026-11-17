@@ -65,6 +65,7 @@ async def upload_file(
     graph_id = uuid4().hex[:12]
     display_name = (name or "").strip() or Path(file.filename).stem.replace("_", " ").replace("-", " ").strip()
     _note(steps, f"saving graph {graph_id} as {display_name or file.filename}")
+
     try:
         ingested = upsert_nodes(nodes, graph_id)
     except Exception as e:

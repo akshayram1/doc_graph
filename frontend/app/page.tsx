@@ -220,7 +220,7 @@ export default function Home() {
               Your documents, as <span className="land-grad">living graphs</span> you can chat with.
             </h1>
             <p className="land-lead" data-hero style={{ animationDelay: '0.18s' }}>
-              Finsk reads your PDFs and CSVs, extracts the entities and relations inside, and turns them into a
+              Graph Mentor reads your PDFs and CSVs, extracts the entities and relations inside, and turns them into a
               visual knowledge graph — then answers your questions with every source one click away.
             </p>
             <div className="land-cta" data-hero style={{ animationDelay: '0.26s' }}>
@@ -269,7 +269,7 @@ export default function Home() {
       {/* features */}
       <section className="land-band" data-reveal>
         <div className="land-wrap">
-          <h2>What Finsk does</h2>
+          <h2>What Graph Mentor does</h2>
           <p className="land-sub muted">A small stack with one goal: make your documents answerable.</p>
           <div className="land-features">
             {FEATURES.map((feature) => (
@@ -327,7 +327,7 @@ export default function Home() {
 
       <footer className="land-footer">
         <span>
-          <b>Finsk</b> — final year project · documents in, knowledge out
+          <b>Graph Mentor</b> — final year project · documents in, knowledge out
         </span>
         <span className="muted tiny">Next.js · FastAPI · Qdrant · Groq</span>
       </footer>

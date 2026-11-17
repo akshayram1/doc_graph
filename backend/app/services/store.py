@@ -1,4 +1,5 @@
 import re
+import time
 from collections.abc import Sequence
 from functools import lru_cache
 from uuid import NAMESPACE_URL, uuid5
@@ -18,6 +19,22 @@ DOC_COLOR = "color"
 DOC_CREATED = "doc_created_at"
 DOC_FIELDS = (DOC_NAME, DOC_FILE, DOC_COLOR, DOC_CREATED)
 SCROLL_PAGE = 256
+
+_last_ensured: float = 0.0
+_ENSURE_TTL: float = 60.0
+
+_graphs_cache: list[dict] | None = None
+_graphs_cache_time: float = 0.0
+_GRAPHS_CACHE_TTL: float = 20.0
+
+_graph_fetch_cache: dict[tuple, tuple[float, GraphResponse]] = {}
+_GRAPH_FETCH_TTL: float = 15.0
+
+
+def invalidate_caches() -> None:
+    global _graphs_cache, _graph_fetch_cache, _last_ensured
+    _graphs_cache = None
+    _graph_fetch_cache.clear()
 
 
 class StoreNotConfigured(RuntimeError):
@@ -70,12 +87,17 @@ def graph_filter(graph_ids: Sequence[str] | None) -> models.Filter | None:
 def ensure_collection() -> str:
     """Create the collection and graph_id index if missing.
 
-    Checked on every call (one cheap request) rather than cached, so the app
-    recovers if the collection is dropped or recreated by another client.
+    Cached with a 60-second TTL so requests don't waste 400ms checking on every API call.
     """
+    global _last_ensured
+    now = time.time()
     settings = get_settings()
-    client = get_client()
     collection = settings.qdrant_collection
+
+    if now - _last_ensured < _ENSURE_TTL:
+        return collection
+
+    client = get_client()
 
     if not client.collection_exists(collection_name=collection):
         client.create_collection(
@@ -99,6 +121,7 @@ def ensure_collection() -> str:
         # A fresh index usually means a fresh or foreign-written collection.
         _migrate_untagged(client, collection)
 
+    _last_ensured = now
     return collection
 
 
@@ -191,10 +214,19 @@ def stamp_document(graph_id: str, name: str, filename: str, color: str, created_
         points=graph_filter([graph_id]),
         wait=True,
     )
+    invalidate_caches()
 
 
 def document_graphs() -> list[dict]:
-    """One card per document actually stored in Qdrant, including older uploads."""
+    """One card per document actually stored in Qdrant, including older uploads.
+
+    Cached for 20s to ensure instant tab switching. Invalidated on upload or delete.
+    """
+    global _graphs_cache, _graphs_cache_time
+    now = time.time()
+    if _graphs_cache is not None and now - _graphs_cache_time < _GRAPHS_CACHE_TTL:
+        return _graphs_cache
+
     collection = ensure_collection()
     client = get_client()
     records = _scroll(client, collection, None, 100_000)
@@ -254,6 +286,9 @@ def document_graphs() -> list[dict]:
             }
         )
     graphs.sort(key=lambda graph: graph["created_at"], reverse=True)
+
+    _graphs_cache = graphs
+    _graphs_cache_time = now
     return graphs
 
 
@@ -281,6 +316,7 @@ def upsert_nodes(nodes: Sequence[NodeInput], graph_id: str) -> int:
     ]
 
     client.upsert(collection_name=collection, points=points, wait=True)
+    invalidate_caches()
     return len(points)
 
 
@@ -414,6 +450,13 @@ def _build_graph(records: list) -> GraphResponse:
 
 
 def fetch_graph(limit: int, graph_ids: Sequence[str] | None = None) -> GraphResponse:
+    global _graph_fetch_cache
+    now = time.time()
+    cache_key = (limit, tuple(sorted(graph_ids)) if graph_ids is not None else None)
+    cached = _graph_fetch_cache.get(cache_key)
+    if cached is not None and now - cached[0] < _GRAPH_FETCH_TTL:
+        return cached[1]
+
     collection = ensure_collection()
     client = get_client()
 
@@ -421,13 +464,17 @@ def fetch_graph(limit: int, graph_ids: Sequence[str] | None = None) -> GraphResp
         return GraphResponse(nodes=[], edges=[])
 
     if graph_ids is None:
-        return _build_graph(_scroll(client, collection, None, limit))
+        res = _build_graph(_scroll(client, collection, None, limit))
+        _graph_fetch_cache[cache_key] = (now, res)
+        return res
 
     # The node limit applies per document so one big file doesn't hide the others.
     records: list = []
     for graph_id in graph_ids:
         records.extend(_scroll(client, collection, [graph_id], limit))
-    return _build_graph(records)
+    res = _build_graph(records)
+    _graph_fetch_cache[cache_key] = (now, res)
+    return res
 
 
 def delete_graph_nodes(graph_id: str) -> int:
@@ -436,6 +483,7 @@ def delete_graph_nodes(graph_id: str) -> int:
     flt = graph_filter([graph_id])
     count = client.count(collection_name=collection, count_filter=flt, exact=True).count
     client.delete(collection_name=collection, points_selector=models.FilterSelector(filter=flt), wait=True)
+    invalidate_caches()
     return count
 
 
@@ -453,6 +501,7 @@ def clear_collection() -> int:
     except Exception:
         pass
 
+    invalidate_caches()
     ensure_collection()
     registry.clear_graphs()
     return count

@@ -990,7 +990,12 @@ export default function GraphVisualizer({
             </button>
           </div>
         )}
-        {loading && <div className="gx-loading">Loading graph…</div>}
+        {loading && (
+          <div className="gx-loading" role="status" aria-live="polite">
+            <span className="gx-spinner" aria-hidden />
+            <span>Loading graph…</span>
+          </div>
+        )}
 
         {/* Inspector */}
         <aside className={`gx-inspector ${selectedNode ? 'is-open' : ''}`} aria-hidden={!selectedNode}>

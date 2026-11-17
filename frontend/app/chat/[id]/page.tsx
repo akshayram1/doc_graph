@@ -1,43 +1,36 @@
 'use client';
 
-import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import ChatPanel from '@/components/ChatPanel';
 import DocToggleBar from '@/components/DocToggleBar';
-import { NewChatDialog } from '@/components/Dialogs';
+import { ConfirmDialog } from '@/components/Dialogs';
 import GraphVisualizer from '@/components/GraphVisualizer';
+import TopNav from '@/components/TopNav';
 import {
   deleteChat,
   getChat,
-  listChats,
   listGraphs,
   updateChat,
   type ChatSession,
-  type ChatSummary,
   type GraphInfo,
 } from '@/lib/api';
-import { timeAgo } from '@/lib/format';
 
 export default function ChatPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
 
   const [chat, setChat] = useState<ChatSession | null>(null);
-  const [chats, setChats] = useState<ChatSummary[]>([]);
   const [graphs, setGraphs] = useState<GraphInfo[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [highlighted, setHighlighted] = useState<string[]>([]);
   const [focus, setFocus] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ text: string; n: number } | null>(null);
   const [showGraph, setShowGraph] = useState(true);
-  const [showSidebar, setShowSidebar] = useState(true);
-  const [newChat, setNewChat] = useState(false);
   const [editingTitle, setEditingTitle] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [split, setSplit] = useState(44);
   const splitRef = useRef<HTMLDivElement | null>(null);
-
-  const refreshList = useCallback(() => listChats().then(setChats).catch(() => {}), []);
 
   useEffect(() => {
     setChat(null);
@@ -50,8 +43,7 @@ export default function ChatPage() {
         setError(null);
       })
       .catch((cause) => setError(cause instanceof Error ? cause.message : 'Chat not found'));
-    void refreshList();
-  }, [id, refreshList]);
+  }, [id]);
 
   const graphById = useMemo(() => new Map(graphs.map((g) => [g.id, g])), [graphs]);
 
@@ -61,17 +53,18 @@ export default function ChatPage() {
     setChat({ ...chat, graph_ids: ids }); // optimistic
     try {
       setChat(await updateChat(chat.id, { graph_ids: ids }));
-      void refreshList();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not update the chat');
     }
   };
 
-  const removeChat = async () => {
+  const handleExecuteDeleteChat = async () => {
     if (!chat) return;
-    if (!window.confirm(`Delete the chat “${chat.title}”?`)) return;
     try {
       await deleteChat(chat.id);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('gm:chats-changed'));
+      }
       router.push('/');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not delete the chat');
@@ -82,7 +75,9 @@ export default function ChatPage() {
     setEditingTitle(false);
     if (!chat || !title.trim() || title === chat.title) return;
     setChat(await updateChat(chat.id, { title }));
-    void refreshList();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('gm:chats-changed'));
+    }
   };
 
   const startResize = (e: React.PointerEvent) => {
@@ -103,59 +98,12 @@ export default function ChatPage() {
   };
 
   return (
-    <div className={`chat-app ${showSidebar ? '' : 'no-sidebar'}`}>
-      {/* Sidebar: every chat window */}
-      <aside className="sidebar">
-        <div className="sidebar-head">
-          <Link href="/" className="brand brand-sm">
-            <span className="brand-mark" aria-hidden>
-              <i />
-              <i />
-              <i />
-            </span>
-            Finsk
-          </Link>
-          <button type="button" className="icon-btn" onClick={() => setShowSidebar(false)} aria-label="Hide chat list">
-            «
-          </button>
-        </div>
-        <button type="button" className="btn btn-block" onClick={() => setNewChat(true)}>
-          ＋ New chat
-        </button>
-        <Link href="/chats" className="sidebar-link">
-          ← All chats
-        </Link>
-        <Link href="/documents" className="sidebar-link">
-          ← Documents
-        </Link>
-        <div className="sidebar-label">Chats</div>
-        <ul className="sidebar-list">
-          {chats.map((c) => (
-            <li key={c.id}>
-              <Link href={`/chat/${c.id}`} className={`sidebar-item ${c.id === id ? 'is-active' : ''}`}>
-                <span className="sidebar-item-title">{c.title}</span>
-                <span className="sidebar-item-meta">
-                  <span className="doc-dots">
-                    {c.graph_ids.slice(0, 5).map((gid) => (
-                      <span key={gid} style={{ background: graphById.get(gid)?.color ?? '#cbd5e1' }} />
-                    ))}
-                  </span>
-                  {timeAgo(c.updated_at)}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </aside>
+    <div className="chat-app">
+      <TopNav />
 
       <main className="chat-main">
         <header className="chat-top">
           <div className="chat-top-row">
-            {!showSidebar && (
-              <button type="button" className="icon-btn" onClick={() => setShowSidebar(true)} aria-label="Show chat list">
-                »
-              </button>
-            )}
             {editingTitle && chat ? (
               <input
                 className="title-input"
@@ -174,7 +122,7 @@ export default function ChatPage() {
             )}
             <span className="spacer" />
             {chat && (
-              <button type="button" className="btn btn-sm btn-danger" onClick={() => void removeChat()}>
+              <button type="button" className="btn btn-sm btn-danger" onClick={() => setShowDeleteConfirm(true)}>
                 Delete chat
               </button>
             )}
@@ -199,8 +147,8 @@ export default function ChatPage() {
         {error && !chat && (
           <div className="center-note">
             <strong>{error}</strong>
-            <button type="button" className="btn" onClick={() => router.push('/chats')}>
-              Back to chats
+            <button type="button" className="btn" onClick={() => router.push('/')}>
+              Back to home
             </button>
           </div>
         )}
@@ -216,7 +164,6 @@ export default function ChatPage() {
               graphs={graphs}
               onChat={(c) => {
                 setChat(c);
-                void refreshList();
               }}
               onSources={setHighlighted}
               onSourceClick={(uid) => {
@@ -227,27 +174,39 @@ export default function ChatPage() {
               activeSource={focus}
               draft={draft}
             />
+
             {showGraph && (
               <>
                 <div className="split-handle" onPointerDown={startResize} title="Drag to resize" />
-                <GraphVisualizer
-                  graphs={graphs}
-                  graphIds={chat.graph_ids}
-                  highlightedUids={highlighted}
-                  focusUid={focus}
-                  onSelectNode={setFocus}
-                  onAskAbout={(node) =>
-                    setDraft({ text: `Tell me about ${node.label}`, n: Date.now() })
-                  }
-                  title={chat.graph_ids.length > 1 ? `${chat.graph_ids.length} graphs` : graphById.get(chat.graph_ids[0])?.name ?? 'Graph'}
-                />
+                <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}>
+                  <GraphVisualizer
+                    graphs={graphs}
+                    graphIds={chat.graph_ids}
+                    highlightedUids={highlighted}
+                    focusUid={focus}
+                    onSelectNode={setFocus}
+                    onAskAbout={(node) =>
+                      setDraft({ text: `Tell me about ${node.label}`, n: Date.now() })
+                    }
+                    title={chat.graph_ids.length > 1 ? `${chat.graph_ids.length} graphs` : graphById.get(chat.graph_ids[0])?.name ?? 'Graph'}
+                  />
+                </div>
               </>
             )}
           </div>
         )}
       </main>
 
-      {newChat && <NewChatDialog graphs={graphs} initial={chat?.graph_ids ?? []} onClose={() => setNewChat(false)} />}
+      {showDeleteConfirm && chat && (
+        <ConfirmDialog
+          title="Delete chat"
+          message={`Are you sure you want to delete the chat "${chat.title}"? This action cannot be undone.`}
+          confirmLabel="Delete Chat"
+          isDanger
+          onConfirm={handleExecuteDeleteChat}
+          onClose={() => setShowDeleteConfirm(false)}
+        />
+      )}
     </div>
   );
 }

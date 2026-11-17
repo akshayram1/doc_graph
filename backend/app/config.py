@@ -7,7 +7,7 @@ ROOT_ENV = Path(__file__).resolve().parents[2] / ".env"
 
 
 class Settings(BaseSettings):
-    app_name: str = "Finsk"
+    app_name: str = "Graph Mentor"
     environment: str = "development"
     backend_host: str = "127.0.0.1"
     backend_port: int = 8000

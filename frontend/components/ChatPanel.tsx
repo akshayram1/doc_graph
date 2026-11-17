@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Markdown from '@/components/Markdown';
 import { sendChatMessage, type ChatSession, type GraphInfo, type StoredMessage } from '@/lib/api';
 import { typeStyle } from '@/lib/nodeTypes';
+import { useProfileAndTasks } from '@/lib/useProfileAndTasks';
 
 type Props = {
   chat: ChatSession;
@@ -40,6 +41,7 @@ export default function ChatPanel({ chat, graphs, onChat, onSources, onSourceCli
   const [error, setError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const { logProjectTask } = useProfileAndTasks();
 
   const graphById = useMemo(() => new Map(graphs.map((g) => [g.id, g])), [graphs]);
   const scopeDocs = chat.graph_ids.map((id) => graphById.get(id)).filter(Boolean) as GraphInfo[];
@@ -72,6 +74,15 @@ export default function ChatPanel({ chat, graphs, onChat, onSources, onSourceCli
       const turn = await sendChatMessage(chat.id, message);
       onChat(turn.chat);
       onSources(turn.reply.sources.map((s) => s.uid));
+      
+      // Auto-log real project task
+      const shortMsg = message.length > 40 ? `${message.slice(0, 40)}…` : message;
+      const count = turn.reply.sources.length;
+      logProjectTask(
+        'chat',
+        `Query: ${shortMsg}`,
+        count > 0 ? `Retrieved & linked ${count} graph node${count === 1 ? '' : 's'}` : 'Answered from conversation context'
+      );
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Chat request failed');
       setInput(message);
