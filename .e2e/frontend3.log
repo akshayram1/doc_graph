@@ -1,0 +1,1695 @@
+
+> finsk-frontend@0.1.0 dev
+> next dev -H 127.0.0.1 -p 3000
+
+   ▲ Next.js 15.5.3
+   - Local:        http://127.0.0.1:3000
+   - Network:      http://127.0.0.1:3000
+
+ ✓ Starting...
+ ✓ Ready in 2s
+ ○ Compiling / ...
+ ✓ Compiled / in 3.3s (630 modules)
+ GET / 200 in 3804ms
+ GET / 200 in 75ms
+ ○ Compiling /documents ...
+ ✓ Compiled /documents in 1467ms (610 modules)
+ GET /documents 200 in 1750ms
+ ✓ Compiled /chats in 248ms (617 modules)
+ GET /chats 200 in 370ms
+ ✓ Compiled /graph in 482ms (660 modules)
+ GET /graph 200 in 662ms
+ ✓ Compiled /chat/[id] in 339ms (671 modules)
+ GET /chat/955bf0b9a626 200 in 1094ms
+ GET / 200 in 79ms
+(node:25564) [DEP0060] DeprecationWarning: The `util._extend` API is deprecated. Please use Object.assign() instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ GET / 200 in 82ms
+ GET /documents 200 in 37ms
+ GET / 200 in 18ms
+ GET / 200 in 59ms
+ GET / 200 in 495ms
+ GET / 200 in 91ms
+ GET / 200 in 83ms
+ GET /documents 200 in 19ms
+ GET /documents 200 in 57ms
+ GET /graph 200 in 33ms
+ GET /graph?ids=earlier-uploads 200 in 26ms
+ GET /graph?ids= 200 in 24ms
+ GET /graph?ids=6723ed740610 200 in 19ms
+ GET /graph?ids= 200 in 21ms
+ GET /graph?ids=6723ed740610 200 in 24ms
+ GET /graph?ids= 200 in 21ms
+ ✓ Compiled in 692ms (673 modules)
+ GET /graph?ids= 200 in 146ms
+ ✓ Compiled in 221ms (673 modules)
+ GET /graph?ids= 200 in 118ms
+ GET / 200 in 228ms
+ GET /documents 200 in 89ms
+ ✓ Compiled /chats in 205ms (403 modules)
+ GET /chats 200 in 392ms
+ GET /graph?ids= 200 in 195ms
+ GET /graph 200 in 127ms
+ GET /documents 200 in 68ms
+ GET /graph?ids= 200 in 58ms
+ GET / 200 in 25ms
+ GET /graph 200 in 22ms
+ GET / 200 in 24ms
+ GET /documents 200 in 73ms
+ GET / 200 in 64ms
+ GET / 200 in 24ms
+ GET /graph 200 in 19ms
+ ✓ Compiled /chat/[id] in 233ms (405 modules)
+ GET /chat/577982e95177 200 in 374ms
+ GET / 200 in 159ms
+ GET /chat/577982e95177 200 in 48ms
+ GET / 200 in 34ms
+ GET / 200 in 19ms
+ GET / 200 in 166ms
+ GET / 200 in 74ms
+ GET / 200 in 77ms
+ GET / 200 in 62ms
+ GET / 200 in 68ms
+ GET / 200 in 71ms
+ GET /documents 200 in 45ms
+ ✓ Compiled /chats in 132ms (410 modules)
+ GET /chats 200 in 254ms
+ GET /graph 200 in 73ms
+ GET /chat/955bf0b9a626 200 in 54ms
+ GET / 200 in 77ms
+ GET / 200 in 64ms
+ GET / 200 in 66ms
+ GET / 200 in 77ms
+ GET /documents 200 in 27ms
+ GET /graph 200 in 18ms
+ GET / 200 in 23ms
+ ○ Compiling /_not-found ...
+ ✓ Compiled /_not-found in 738ms (664 modules)
+ GET /documents 404 in 884ms
+ GET /documents 200 in 89ms
+ GET /documents 200 in 61ms
+ ✓ Compiled /chat/[id] in 168ms (405 modules)
+ GET /chat/955bf0b9a626 200 in 438ms
+ ⨯ Failed to generate static paths for /chat/[id]:
+[Error: Cannot find module './vendor-chunks/d3-force.js'
+Require stack:
+- D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\webpack-runtime.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app\chat\[id]\page.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\node_modules\next\dist\server\require.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\node_modules\next\dist\server\load-components.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\node_modules\next\dist\build\utils.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\node_modules\next\dist\server\dev\static-paths-worker.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\node_modules\next\dist\compiled\jest-worker\processChild.js] {
+  type: 'Error',
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [Array]
+}
+ ⨯ [Error: Cannot find module './vendor-chunks/d3-force.js'
+Require stack:
+- D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\webpack-runtime.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app\chat\[id]\page.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\node_modules\next\dist\server\require.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\node_modules\next\dist\server\load-components.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\node_modules\next\dist\build\utils.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\node_modules\next\dist\server\dev\static-paths-worker.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\node_modules\next\dist\compiled\jest-worker\processChild.js] {
+  type: 'Error',
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [Array],
+  page: '/chat/955bf0b9a626'
+}
+ ○ Compiling /_error ...
+ ✓ Compiled /_error in 3s (1012 modules)
+ GET /chat/955bf0b9a626 500 in 4261ms
+ ✓ Compiled in 443ms (1019 modules)
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ✓ Compiled /chat/[id] in 193ms (593 modules)
+ GET /chat/955bf0b9a626 200 in 183ms
+ ⨯ [Error: Cannot find module './vendor-chunks/d3-force.js'
+Require stack:
+- D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\webpack-runtime.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app\chat\[id]\page.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\node_modules\next\dist\server\require.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\node_modules\next\dist\server\load-components.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\node_modules\next\dist\build\utils.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\node_modules\next\dist\server\dev\static-paths-worker.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\node_modules\next\dist\compiled\jest-worker\processChild.js] {
+  type: 'Error',
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [Array],
+  page: '/chat/955bf0b9a626'
+}
+ ⨯ [Error: Cannot find module './vendor-chunks/d3-force.js'
+Require stack:
+- D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\webpack-runtime.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app\chat\[id]\page.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\node_modules\next\dist\server\require.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\node_modules\next\dist\server\load-components.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\node_modules\next\dist\build\utils.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\node_modules\next\dist\server\dev\static-paths-worker.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\node_modules\next\dist\compiled\jest-worker\processChild.js] {
+  type: 'Error',
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [Array],
+  page: '/chat/955bf0b9a626'
+}
+ ⨯ [Error: Cannot find module './vendor-chunks/d3-force.js'
+Require stack:
+- D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\webpack-runtime.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app\chat\[id]\page.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\node_modules\next\dist\server\require.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\node_modules\next\dist\server\load-components.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\node_modules\next\dist\build\utils.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\node_modules\next\dist\server\dev\static-paths-worker.js
+- D:\Final_year_project\Graph_Mentor-backup\frontend\node_modules\next\dist\compiled\jest-worker\processChild.js] {
+  type: 'Error',
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [Array],
+  page: '/chat/955bf0b9a626'
+}
+Could not find files for /_error in .next/build-manifest.json
+Could not find files for /_error in .next/build-manifest.json
+Could not find files for /_error in .next/build-manifest.json
+Could not find files for /_error in .next/build-manifest.json
+Could not find files for /_error in .next/build-manifest.json
+Could not find files for /_error in .next/build-manifest.json
+ GET /chat/955bf0b9a626 500 in 846ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 2368ms
+ GET /documents 500 in 42ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 297ms
+ GET /documents 500 in 35ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 320ms
+ GET /documents 500 in 38ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 322ms
+ GET /documents 500 in 44ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 302ms
+ GET /documents 500 in 31ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 298ms
+ GET /documents 500 in 37ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 341ms
+ GET /documents 500 in 40ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 332ms
+ GET /documents 500 in 61ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 298ms
+ GET /documents 500 in 40ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 315ms
+ GET /documents 500 in 43ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 310ms
+ GET /documents 500 in 46ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 306ms
+ GET /documents 500 in 35ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 315ms
+ GET /documents 500 in 43ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 318ms
+ GET /documents 500 in 31ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 313ms
+ GET /documents 500 in 36ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 326ms
+ GET /documents 500 in 53ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 304ms
+ GET /documents 500 in 34ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 321ms
+ GET /documents 500 in 38ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 317ms
+ GET /documents 500 in 47ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 298ms
+ GET /documents 500 in 27ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 301ms
+ GET /documents 500 in 30ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 305ms
+ GET /documents 500 in 37ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 328ms
+ GET /documents 500 in 48ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 279ms
+ GET /documents 500 in 25ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 316ms
+ GET /documents 500 in 38ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 305ms
+ GET /documents 500 in 39ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 312ms
+ GET /documents 500 in 33ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 296ms
+ GET /documents 500 in 32ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 350ms
+ GET /documents 500 in 49ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 297ms
+ GET /documents 500 in 31ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 299ms
+ GET /documents 500 in 38ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 330ms
+ GET /documents 500 in 35ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 311ms
+ GET /documents 500 in 30ms
+[Error: ENOENT: no such file or directory, stat 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\cache\webpack\client-development\7.pack.gz'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'stat',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\cache\\webpack\\client-development\\7.pack.gz'
+}
+ ⨯ unhandledRejection: [Error: ENOENT: no such file or directory, stat 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\cache\webpack\client-development\7.pack.gz'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'stat',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\cache\\webpack\\client-development\\7.pack.gz'
+}
+ ⨯ unhandledRejection:  [Error: ENOENT: no such file or directory, stat 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\cache\webpack\client-development\7.pack.gz'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'stat',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\cache\\webpack\\client-development\\7.pack.gz'
+}
+<w> [webpack.cache.PackFileCacheStrategy] Caching failed for pack: Error: ENOENT: no such file or directory, stat 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\cache\webpack\client-development\7.pack.gz'
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 325ms
+ GET /documents 500 in 33ms
+[Error: ENOENT: no such file or directory, stat 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\cache\webpack\server-development\6.pack.gz'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'stat',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\cache\\webpack\\server-development\\6.pack.gz'
+}
+ ⨯ unhandledRejection: [Error: ENOENT: no such file or directory, stat 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\cache\webpack\server-development\6.pack.gz'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'stat',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\cache\\webpack\\server-development\\6.pack.gz'
+}
+ ⨯ unhandledRejection:  [Error: ENOENT: no such file or directory, stat 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\cache\webpack\server-development\6.pack.gz'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'stat',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\cache\\webpack\\server-development\\6.pack.gz'
+}
+[Error: ENOENT: no such file or directory, stat 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\cache\webpack\server-development\10.pack.gz'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'stat',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\cache\\webpack\\server-development\\10.pack.gz'
+}
+ ⨯ unhandledRejection: [Error: ENOENT: no such file or directory, stat 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\cache\webpack\server-development\10.pack.gz'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'stat',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\cache\\webpack\\server-development\\10.pack.gz'
+}
+ ⨯ unhandledRejection:  [Error: ENOENT: no such file or directory, stat 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\cache\webpack\server-development\10.pack.gz'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'stat',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\cache\\webpack\\server-development\\10.pack.gz'
+}
+<w> [webpack.cache.PackFileCacheStrategy] Caching failed for pack: Error: ENOENT: no such file or directory, stat 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\cache\webpack\server-development\6.pack.gz'
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 308ms
+ GET /documents 500 in 34ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 325ms
+ GET /documents 500 in 50ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 307ms
+ GET /documents 500 in 49ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 311ms
+ GET /documents 500 in 35ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 290ms
+ GET /documents 500 in 27ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 353ms
+ GET /documents 500 in 47ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/documents'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET /documents 500 in 303ms
+ GET /documents 500 in 34ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET / 500 in 319ms
+ GET / 500 in 48ms
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\app-paths-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\app-paths-manifest.json',
+  page: '/'
+}
+ ⨯ [Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\server\pages-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\server\\pages-manifest.json'
+}
+[Error: ENOENT: no such file or directory, open 'D:\Final_year_project\Graph_Mentor-backup\frontend\.next\routes-manifest.json'] {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\Final_year_project\\Graph_Mentor-backup\\frontend\\.next\\routes-manifest.json'
+}
+ GET / 500 in 313ms
+ GET / 500 in 50ms
+[?25h

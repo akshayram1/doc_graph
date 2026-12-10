@@ -169,3 +169,34 @@ class UploadResponse(BaseModel):
     ingested_nodes: int
     collection: str
     debug: list[str] = Field(default_factory=list)
+    timings: dict[str, float] = Field(
+        default_factory=dict, description="Seconds spent in each ingestion stage"
+    )
+    cached: bool = Field(
+        default=False, description="True when the graph was reused for an identical file"
+    )
+
+
+class UploadJobAccepted(BaseModel):
+    job_id: str
+    filename: str
+    size: int
+    max_upload_mb: int
+    debug: list[str] = Field(default_factory=list)
+
+
+class UploadJobStatus(BaseModel):
+    job_id: str
+    status: str = Field(description="queued | extracting | saving | done | error")
+    stage: str = Field(default="", description="parse | extract | embed | qdrant | graph | done")
+    message: str = ""
+    percent: int = 0
+    done: int = 0
+    total: int = 0
+    chunks_total: int = 0
+    chunks_processed: int = 0
+    chunks_failed: int = 0
+    timings: dict[str, float] = Field(default_factory=dict)
+    error: str | None = None
+    result: UploadResponse | None = None
+    debug: list[str] = Field(default_factory=list)

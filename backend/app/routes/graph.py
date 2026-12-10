@@ -4,7 +4,14 @@ from app.config import Settings, get_settings
 from app.routes.documents import clear_all_uploaded_files, delete_document_files
 from app.schemas import ClearResponse, GraphDeleteResponse, GraphInfo, GraphResponse
 from app.services import registry
-from app.services.store import clear_collection, delete_graph_nodes, ensure_collection, explain_store_error, fetch_graph
+from app.services.store import (
+    clear_collection,
+    delete_graph_nodes,
+    ensure_collection,
+    explain_store_error,
+    fetch_graph,
+    is_transient_error,
+)
 
 router = APIRouter(prefix="/api", tags=["graph"])
 
@@ -22,6 +29,9 @@ def list_graphs() -> list[GraphInfo]:
         ensure_collection()
         return [GraphInfo(**graph) for graph in registry.list_graphs()]
     except Exception as exc:
+        # A temporary outage keeps its 503 + Retry-After from the global handler.
+        if is_transient_error(exc):
+            raise
         hint = explain_store_error(exc)
         if hint:
             raise HTTPException(status_code=502, detail=hint) from exc

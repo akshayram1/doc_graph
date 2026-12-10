@@ -34,7 +34,13 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_API_URL: apiUrl,
   },
   async rewrites() {
-    return [{ source: '/health', destination: `${apiUrl}/health` }];
+    return [
+      { source: '/health', destination: `${apiUrl}/health` },
+      // Proxy the API from config, not a route handler: the handler was dropped from
+      // Next's route table mid-session, and its 180s timeout could not survive a
+      // large upload. Rewrites stream the body and pass any status straight through.
+      { source: '/api/:path*', destination: `${apiUrl}/api/:path*` },
+    ];
   },
 };
 

@@ -17,6 +17,9 @@ type Props = {
   draft?: { text: string; n: number } | null;
 };
 
+/** The model's "nothing matched" phrasing — answer with a gentle nudge instead of plain text. */
+const NO_RESULT = /couldn['’]t find|could not find|didn['’]t find|no (matching|relevant|related) (nodes|results|information)|not able to find/i;
+
 function suggestions(docs: GraphInfo[]): string[] {
   if (docs.length === 0) return [];
   if (docs.length === 1) {
@@ -108,7 +111,7 @@ export default function ChatPanel({ chat, graphs, onChat, onSources, onSourceCli
             {!noScope && (
               <div className="chat-welcome-docs">
                 {scopeDocs.map((g) => (
-                  <span key={g.id} className="mini-doc" style={{ ['--doc' as string]: g.color }}>
+                  <span key={g.id} className="mini-doc">
                     {g.name}
                   </span>
                 ))}
@@ -140,7 +143,7 @@ export default function ChatPanel({ chat, graphs, onChat, onSources, onSourceCli
                   <span>
                     Answering from{' '}
                     {m.graph_ids.map((id, idx) => (
-                      <b key={id} style={{ color: graphById.get(id)?.color }}>
+                      <b key={id}>
                         {idx > 0 ? ', ' : ''}
                         {graphById.get(id)?.name ?? 'deleted graph'}
                       </b>
@@ -152,6 +155,14 @@ export default function ChatPanel({ chat, graphs, onChat, onSources, onSourceCli
                 <div className="msg-body">
                   {m.role === 'assistant' ? <Markdown text={m.content} /> : <p>{m.content}</p>}
                 </div>
+                {m.role === 'assistant' && NO_RESULT.test(m.content) && (
+                  <div className="msg-hint">
+                    <span>Nothing in this graph matched that exactly.</span>
+                    <button type="button" onClick={() => inputRef.current?.focus()}>
+                      Try a more specific question
+                    </button>
+                  </div>
+                )}
                 {m.sources.length > 0 && (
                   <div className="msg-sources">
                     <span className="msg-sources-label">Sources</span>
@@ -165,11 +176,9 @@ export default function ChatPanel({ chat, graphs, onChat, onSources, onSourceCli
                           onClick={() => onSourceClick(s.uid)}
                           title={`${typeStyle(s.type).label}${doc ? ` · ${doc.name}` : ''} · score ${s.score.toFixed(2)}`}
                         >
-                          <span className="src-dot" style={{ background: typeStyle(s.type).color }} />
+                          <span className="src-dot" style={{ background: typeStyle(s.type).cssColor }} />
                           {s.label}
-                          {m.graph_ids.length > 1 && doc && (
-                            <span className="src-doc" style={{ background: doc.color }} />
-                          )}
+                          {m.graph_ids.length > 1 && doc && <span className="src-doc" style={{ background: 'var(--teal)' }} />}
                         </button>
                       );
                     })}

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import TaskDashboardPanel from '@/components/TaskDashboardPanel';
 import { NewChatDialog } from '@/components/Dialogs';
 import {
@@ -160,28 +160,16 @@ export default function TopNav() {
         <div className="side-nav-head">
           <div className="side-nav-brand" title="Graph Mentor">
             <span className="side-nav-logo-mark" aria-hidden>
-              {/* Aesthetic 2-color Knowledge Graph Logo (Indigo #6366f1 + Sky Cyan #38bdf8) */}
+              {/* Teal star mark with a single orange dot */}
               <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
-                <defs>
-                  <linearGradient id="gmTwoTone" x1="4" y1="4" x2="24" y2="24" gradientUnits="userSpaceOnUse">
-                    <stop stopColor="#6366f1" />
-                    <stop offset="1" stopColor="#38bdf8" />
-                  </linearGradient>
-                </defs>
-                <line x1="14" y1="5" x2="6" y2="12" stroke="#6366f1" strokeWidth="2" strokeLinecap="round" opacity="0.85" />
-                <line x1="14" y1="5" x2="22" y2="12" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" opacity="0.85" />
-                <line x1="6" y1="12" x2="10" y2="22" stroke="#6366f1" strokeWidth="2" strokeLinecap="round" opacity="0.85" />
-                <line x1="22" y1="12" x2="18" y2="22" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" opacity="0.85" />
-                <line x1="6" y1="12" x2="22" y2="12" stroke="url(#gmTwoTone)" strokeWidth="1.6" strokeDasharray="2.5 2.5" opacity="0.55" />
-                <line x1="14" y1="5" x2="14" y2="15" stroke="url(#gmTwoTone)" strokeWidth="2" strokeLinecap="round" />
-                <line x1="14" y1="15" x2="10" y2="22" stroke="#6366f1" strokeWidth="2" strokeLinecap="round" />
-                <line x1="14" y1="15" x2="18" y2="22" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" />
-                <circle cx="14" cy="5" r="3.2" fill="#6366f1" />
-                <circle cx="6" cy="12" r="2.8" fill="#6366f1" />
-                <circle cx="22" cy="12" r="2.8" fill="#38bdf8" />
-                <circle cx="14" cy="15" r="3.6" fill="url(#gmTwoTone)" />
-                <circle cx="10" cy="22" r="2.8" fill="#6366f1" />
-                <circle cx="18" cy="22" r="2.8" fill="#38bdf8" />
+                <g stroke="var(--teal)" strokeWidth="1.6" strokeLinecap="round" opacity="0.55">
+                  <path d="M14 14 6 9M14 14l8-5M14 14 6 21M14 14l8 7" />
+                </g>
+                <circle cx="14" cy="14" r="4" fill="var(--teal-deep)" />
+                <circle cx="6" cy="9" r="2.6" fill="var(--teal)" />
+                <circle cx="22" cy="9" r="2.6" fill="var(--teal)" />
+                <circle cx="6" cy="21" r="2.6" fill="var(--teal)" />
+                <circle cx="22" cy="21" r="2.6" fill="var(--orange)" />
               </svg>
             </span>
             <span className="side-nav-brand-title">Graph Mentor</span>
@@ -215,6 +203,7 @@ export default function TopNav() {
 
         {/* Navigation list with animated icons & tooltips */}
         <nav className="side-nav-links" aria-label="Main navigation">
+          {!isCollapsed && <span className="side-nav-section">Workspace</span>}
           {NAV_LINKS.map((link) => {
             const active = isActive(link.href);
 
@@ -239,6 +228,7 @@ export default function TopNav() {
                       }
                     }}
                     aria-expanded={isChatsExpanded}
+                    aria-label={link.label}
                   >
                     <span className="side-nav-icon-wrap" aria-hidden>
                       {link.icon}
@@ -313,21 +303,24 @@ export default function TopNav() {
             }
 
             return (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={`side-nav-item ${active ? 'is-active' : ''}`}
-                aria-current={active ? 'page' : undefined}
-              >
-                <span className="side-nav-icon-wrap" aria-hidden>
-                  {link.icon}
-                </span>
-                <span className="side-nav-label">{link.label}</span>
-                {/* Floating tooltip on hover */}
-                <span className="side-nav-tooltip" role="tooltip">
-                  {link.label}
-                </span>
-              </Link>
+              <Fragment key={link.href}>
+                {link.href === '/graph' && !isCollapsed && <span className="side-nav-section">Explore</span>}
+                <Link
+                  href={link.href}
+                  className={`side-nav-item ${active ? 'is-active' : ''}`}
+                  aria-current={active ? 'page' : undefined}
+                  aria-label={link.label}
+                >
+                  <span className="side-nav-icon-wrap" aria-hidden>
+                    {link.icon}
+                  </span>
+                  <span className="side-nav-label">{link.label}</span>
+                  {/* Floating tooltip on hover */}
+                  <span className="side-nav-tooltip" role="tooltip">
+                    {link.label}
+                  </span>
+                </Link>
+              </Fragment>
             );
           })}
         </nav>

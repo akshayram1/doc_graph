@@ -50,6 +50,15 @@ def resolve_document_file(graph_id: str, filename: str) -> Path | None:
     return None
 
 
+def store_uploaded_file(graph_id: str, filename: str, source: Path) -> Path:
+    """Keep the original upload so the preview can render it later."""
+    target = UPLOAD_DIR / f"{graph_id}_{Path(filename).name}"
+    if target.is_file() and source.is_file() and target.stat().st_size == source.stat().st_size:
+        return target
+    target.write_bytes(source.read_bytes())
+    return target
+
+
 def delete_document_files(graph_id: str) -> None:
     """Deletes uploaded files associated with a graph_id from backend/uploads/."""
     for f in UPLOAD_DIR.glob(f"{graph_id}_*"):

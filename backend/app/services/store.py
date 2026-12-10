@@ -1,9 +1,12 @@
+import random
 import re
+import socket
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from functools import lru_cache
 from uuid import NAMESPACE_URL, uuid5
 
+import httpx
 from qdrant_client import QdrantClient, models
 
 from app.config import get_settings
@@ -17,8 +20,20 @@ DOC_NAME = "doc_name"
 DOC_FILE = "filename"
 DOC_COLOR = "color"
 DOC_CREATED = "doc_created_at"
+# Hash of the uploaded bytes, so the same file is never extracted twice.
+DOC_HASH = "file_hash"
 DOC_FIELDS = (DOC_NAME, DOC_FILE, DOC_COLOR, DOC_CREATED)
 SCROLL_PAGE = 256
+UPSERT_BATCH = 512
+EMBED_BATCH = 64
+
+# Words that carry no entity name; ignored by the exact-name fallback search.
+_STOPWORDS = {
+    "the", "and", "for", "who", "what", "which", "does", "did", "is", "are", "was", "were",
+    "with", "from", "that", "this", "his", "her", "their", "tell", "about", "give", "list",
+    "show", "all", "any", "how", "when", "where", "why", "has", "have", "had", "into", "can",
+    "you", "your", "was", "there", "them", "they", "she", "him", "its", "not", "but", "get",
+}
 
 _last_ensured: float = 0.0
 _ENSURE_TTL: float = 60.0
@@ -41,14 +56,81 @@ class StoreNotConfigured(RuntimeError):
     pass
 
 
+class StoreUnavailable(RuntimeError):
+    """Qdrant could not be reached (DNS, connection, timeout) even after retrying."""
+
+
+RETRY_ATTEMPTS = 3
+RETRY_BASE_DELAY = 0.35
+
+# A laptop that loses DNS for a second used to turn the whole workspace into a 500.
+_TRANSIENT_MARKERS = (
+    "getaddrinfo failed",
+    "name or service not known",
+    "temporary failure in name resolution",
+    "nodename nor servname",
+    "connection refused",
+    "connection aborted",
+    "connection reset",
+    "server disconnected",
+    "network is unreachable",
+    "no route to host",
+    "timed out",
+    "timeout",
+    "temporarily unavailable",
+)
+
+
+def is_transient_error(exc: BaseException) -> bool:
+    """True for network/DNS blips that are worth retrying (and never worth a 500)."""
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(
+            current,
+            (StoreUnavailable, socket.gaierror, ConnectionError, TimeoutError, httpx.TransportError),
+        ):
+            return True
+        text = str(current).lower()
+        if any(marker in text for marker in _TRANSIENT_MARKERS):
+            return True
+        current = current.__cause__ or current.__context__
+    return False
+
+
+def with_retries(fn, *, label: str = "qdrant", attempts: int = RETRY_ATTEMPTS):
+    """Run a Qdrant call, retrying short DNS/connection failures with backoff."""
+    for attempt in range(attempts):
+        try:
+            return fn()
+        except Exception as exc:
+            if not is_transient_error(exc):
+                raise
+            if attempt + 1 >= attempts:
+                raise StoreUnavailable(f"Qdrant is unreachable ({label}): {exc}") from exc
+            delay = RETRY_BASE_DELAY * (2**attempt) + random.uniform(0, 0.15)
+            print(
+                f"[qdrant] {label} failed ({exc}); retry {attempt + 1}/{attempts - 1} in {delay:.2f}s",
+                flush=True,
+            )
+            time.sleep(delay)
+    raise AssertionError("unreachable")
+
+
 def explain_store_error(exc: Exception) -> str | None:
-    """Qdrant says Not Found when this machine's .env does not point at the real collection."""
+    """Turn Qdrant failures into something a person can act on."""
     text = str(exc)
     if "not found" in text.lower() or "404" in text:
         return (
             "Qdrant returned Not Found, so no nodes were saved. "
             "Copy the real .env onto this computer (QDRANT_URL, QDRANT_API_KEY, QDRANT_COLLECTION). "
             "The example file does not point at the collection that already has the documents."
+        )
+    if isinstance(exc, StoreUnavailable) or is_transient_error(exc):
+        return (
+            "Qdrant could not be reached from this computer (DNS or network problem). "
+            "Check the internet connection and try again."
         )
     return None
 
@@ -97,6 +179,12 @@ def ensure_collection() -> str:
     if now - _last_ensured < _ENSURE_TTL:
         return collection
 
+    with_retries(lambda: _ensure_collection_now(collection), label="ensure_collection")
+    _last_ensured = now
+    return collection
+
+
+def _ensure_collection_now(collection: str) -> None:
     client = get_client()
 
     if not client.collection_exists(collection_name=collection):
@@ -120,9 +208,13 @@ def ensure_collection() -> str:
         )
         # A fresh index usually means a fresh or foreign-written collection.
         _migrate_untagged(client, collection)
-
-    _last_ensured = now
-    return collection
+    if DOC_HASH not in schema:
+        client.create_payload_index(
+            collection_name=collection,
+            field_name=DOC_HASH,
+            field_schema=models.PayloadSchemaType.KEYWORD,
+            wait=True,
+        )
 
 
 _adopting = False
@@ -203,16 +295,19 @@ def stamp_document(graph_id: str, name: str, filename: str, color: str, created_
     """Write document metadata onto every node of a graph. This is what other machines read."""
     collection = ensure_collection()
     client = get_client()
-    client.set_payload(
-        collection_name=collection,
-        payload={
-            DOC_NAME: name,
-            DOC_FILE: filename,
-            DOC_COLOR: color,
-            DOC_CREATED: created_at,
-        },
-        points=graph_filter([graph_id]),
-        wait=True,
+    with_retries(
+        lambda: client.set_payload(
+            collection_name=collection,
+            payload={
+                DOC_NAME: name,
+                DOC_FILE: filename,
+                DOC_COLOR: color,
+                DOC_CREATED: created_at,
+            },
+            points=graph_filter([graph_id]),
+            wait=True,
+        ),
+        label="stamp_document",
     )
     invalidate_caches()
 
@@ -221,12 +316,27 @@ def document_graphs() -> list[dict]:
     """One card per document actually stored in Qdrant, including older uploads.
 
     Cached for 20s to ensure instant tab switching. Invalidated on upload or delete.
+    A short Qdrant outage serves the last good list instead of failing the page.
     """
     global _graphs_cache, _graphs_cache_time
     now = time.time()
     if _graphs_cache is not None and now - _graphs_cache_time < _GRAPHS_CACHE_TTL:
         return _graphs_cache
 
+    try:
+        graphs = _compute_document_graphs()
+    except Exception as exc:
+        if _graphs_cache is not None and is_transient_error(exc):
+            print(f"[qdrant] graphs list unavailable ({exc}); serving the last good list", flush=True)
+            return _graphs_cache
+        raise
+
+    _graphs_cache = graphs
+    _graphs_cache_time = now
+    return graphs
+
+
+def _compute_document_graphs() -> list[dict]:
     collection = ensure_collection()
     client = get_client()
     records = _scroll(client, collection, None, 100_000)
@@ -286,41 +396,253 @@ def document_graphs() -> list[dict]:
             }
         )
     graphs.sort(key=lambda graph: graph["created_at"], reverse=True)
-
-    _graphs_cache = graphs
-    _graphs_cache_time = now
     return graphs
 
 
-def upsert_nodes(nodes: Sequence[NodeInput], graph_id: str) -> int:
+def find_graph_by_hash(file_hash: str) -> str | None:
+    """Graph id already built from a file with these exact bytes, if any."""
+    if not file_hash:
+        return None
     collection = ensure_collection()
     client = get_client()
-    vectors = encode_documents([f"{node.label}. {node.text}" for node in nodes])
+    flt = models.Filter(
+        must=[models.FieldCondition(key=DOC_HASH, match=models.MatchValue(value=file_hash))]
+    )
+    page, _ = with_retries(
+        lambda: client.scroll(
+            collection_name=collection,
+            scroll_filter=flt,
+            limit=1,
+            with_payload=True,
+            with_vectors=False,
+        ),
+        label="find_graph_by_hash",
+    )
+    if not page:
+        return None
+    graph_id = (page[0].payload or {}).get(GRAPH_FIELD)
+    return str(graph_id) if graph_id else None
+
+
+def upsert_nodes(
+    nodes: Sequence[NodeInput],
+    graph_id: str,
+    timings: dict[str, float] | None = None,
+    file_hash: str | None = None,
+    on_progress: Callable[[int, int, str], None] | None = None,
+) -> int:
+    """Embed and write nodes in batches, timing each phase.
+
+    Embedding runs in BM25 batches and Qdrant receives ``upsert_batch_size``
+    points per request. All but the last request skip ``wait``, then the last
+    one waits, so the collection is consistent when this function returns.
+    """
+    settings = get_settings()
+    timings = timings if timings is not None else {}
+    started = time.perf_counter()
+    collection = ensure_collection()
+    client = get_client()
+    timings["qdrant_ensure"] = round(time.perf_counter() - started, 3)
+
     meta = _document_meta(client, collection, graph_id)
+    if file_hash:
+        meta = {**meta, DOC_HASH: file_hash}
 
-    points = [
-        models.PointStruct(
-            id=point_id(graph_id, node.key),
-            vector={SPARSE_VECTOR_NAME: vector},
-            payload={
-                GRAPH_FIELD: graph_id,
-                "key": node.key,
-                "label": node.label,
-                "text": node.text,
-                "type": node.type,
-                "relations": [relation.model_dump() for relation in node.relations],
-                **meta,
-            },
+    if not nodes:
+        invalidate_caches()
+        return 0
+
+    embed_batch = max(1, int(settings.embed_batch_size or EMBED_BATCH))
+    texts = [f"{node.label}. {node.text}" for node in nodes]
+    vectors: list[models.SparseVector] = []
+    embed_started = time.perf_counter()
+    batches = 0
+    for start in range(0, len(texts), embed_batch):
+        vectors.extend(encode_documents(texts[start : start + embed_batch]))
+        batches += 1
+        if on_progress is not None:
+            on_progress(len(vectors), len(texts), "embed")
+    timings["embed"] = round(time.perf_counter() - embed_started, 3)
+    timings["embed_batches"] = float(batches)
+    print(
+        f"[ingest] stage=embed {timings['embed']:.2f}s nodes={len(texts)} batches={batches}",
+        flush=True,
+    )
+
+    write_batch = max(1, int(settings.upsert_batch_size or UPSERT_BATCH))
+    written = 0
+    upsert_batches = 0
+    upsert_started = time.perf_counter()
+
+    for start in range(0, len(nodes), write_batch):
+        batch = nodes[start : start + write_batch]
+        batch_vectors = vectors[start : start + write_batch]
+        points = [
+            models.PointStruct(
+                id=point_id(graph_id, node.key),
+                vector={SPARSE_VECTOR_NAME: vector},
+                payload={
+                    GRAPH_FIELD: graph_id,
+                    "key": node.key,
+                    "label": node.label,
+                    "text": node.text,
+                    "type": node.type,
+                    "relations": [relation.model_dump() for relation in node.relations],
+                    **meta,
+                },
+            )
+            for node, vector in zip(batch, batch_vectors, strict=True)
+        ]
+        is_last = start + write_batch >= len(nodes)
+        with_retries(
+            lambda c=collection, p=points, w=is_last: client.upsert(
+                collection_name=c, points=p, wait=w
+            ),
+            label="upsert_nodes",
         )
-        for node, vector in zip(nodes, vectors, strict=True)
-    ]
+        written += len(points)
+        upsert_batches += 1
+        if on_progress is not None:
+            on_progress(written, len(nodes), "upsert")
 
-    client.upsert(collection_name=collection, points=points, wait=True)
+    timings["qdrant_upsert"] = round(time.perf_counter() - upsert_started, 3)
+    timings["qdrant_batches"] = float(upsert_batches)
+    print(
+        f"[ingest] stage=qdrant_upsert {timings['qdrant_upsert']:.2f}s "
+        f"points={written} batches={upsert_batches}",
+        flush=True,
+    )
+
     invalidate_caches()
-    return len(points)
+    return written
+
+
+def _name_matches(
+    query: str, limit: int, graph_ids: Sequence[str] | None = None
+) -> list[SearchHit]:
+    """Nodes whose label/key contains every meaningful word of the query.
+
+    BM25 misses short name queries ("Hassan Ali") because the sparse vector has
+    almost no terms; this exact-name pass is what stops the assistant from
+    answering "that node was not found".
+    """
+    tokens = [
+        token
+        for token in re.findall(r"[a-z0-9]+", query.lower())
+        if len(token) > 2 and token not in _STOPWORDS
+    ]
+    if not tokens:
+        return []
+
+    collection = ensure_collection()
+    client = get_client()
+    records = _scroll(client, collection, graph_ids, 5000)
+    query_norm = _norm(query)
+
+    scored: list[tuple[float, SearchHit]] = []
+    for record in records:
+        payload = record.payload or {}
+        label = str(payload.get("label") or "")
+        key = str(payload.get("key") or "")
+        if not label and not key:
+            continue
+        label_norm = _norm(label)
+        haystack = f"{label_norm} {key.replace('-', ' ')}"
+        if not all(token in haystack for token in tokens):
+            continue
+        if label_norm == query_norm:
+            score = 1.0
+        elif all(token in label_norm.split() for token in tokens):
+            score = 0.9
+        else:
+            score = 0.7
+        hit = _hit(record)
+        hit.score = score
+        scored.append((score, hit))
+
+    scored.sort(key=lambda item: (-item[0], len(item[1].label)))
+    return [hit for _, hit in scored[: max(1, limit)]]
+
+
+def retrieve_nodes(
+    query: str,
+    limit: int,
+    graph_ids: Sequence[str] | None = None,
+    neighbours: int | None = None,
+) -> list[SearchHit]:
+    """BM25 hits + exact-name hits + the nodes connected to them.
+
+    Returns at most ``limit`` primary hits plus ``retrieval_neighbours``
+    connected entities, so the answer can use relationships the question did
+    not name.
+    """
+    settings = get_settings()
+    limit = max(1, int(limit))
+    if graph_ids is not None and len(graph_ids) == 0:
+        return []
+
+    merged: dict[str, SearchHit] = {}
+    for hit in search_nodes(query, limit, graph_ids):
+        merged[hit.uid] = hit
+    for hit in _name_matches(query, max(4, limit // 2), graph_ids):
+        current = merged.get(hit.uid)
+        if current is None or hit.score > current.score:
+            merged[hit.uid] = hit
+
+    results = sorted(merged.values(), key=lambda hit: hit.score, reverse=True)[:limit]
+
+    neighbour_limit = (
+        settings.retrieval_neighbours if neighbours is None else max(0, int(neighbours))
+    )
+    if not neighbour_limit or not results:
+        return results
+
+    try:
+        graph = fetch_graph(max(200, limit * 6), graph_ids)
+    except Exception as exc:
+        print(f"[retrieval] neighbour expansion skipped: {exc}", flush=True)
+        return results
+
+    by_uid = {node.uid: node for node in graph.nodes}
+    adjacency: dict[str, set[str]] = {}
+    for edge in graph.edges:
+        if edge.cross:
+            continue
+        adjacency.setdefault(edge.source, set()).add(edge.target)
+        adjacency.setdefault(edge.target, set()).add(edge.source)
+
+    seen = {hit.uid for hit in results}
+    extra: list[SearchHit] = []
+    for hit in list(results):
+        for neighbour_uid in adjacency.get(hit.uid, set()):
+            if neighbour_uid in seen:
+                continue
+            node = by_uid.get(neighbour_uid)
+            if node is None:
+                continue
+            seen.add(neighbour_uid)
+            extra.append(
+                SearchHit(
+                    uid=node.uid,
+                    key=node.key,
+                    graph_id=node.graph_id,
+                    label=node.label,
+                    type=node.type,
+                    text=node.text or "",
+                    score=round(max(0.05, hit.score * 0.5), 4),
+                )
+            )
+            if len(extra) >= neighbour_limit:
+                break
+        if len(extra) >= neighbour_limit:
+            break
+
+    results.extend(extra)
+    return results
 
 
 def _hit(point) -> SearchHit:
+    """Convert a query point or a scroll record (which has no score) to a hit."""
     payload = point.payload or {}
     graph_id = payload.get(GRAPH_FIELD, "")
     key = payload.get("key", str(point.id))
@@ -331,7 +653,7 @@ def _hit(point) -> SearchHit:
         label=payload.get("label", ""),
         type=payload.get("type", "concept"),
         text=payload.get("text", ""),
-        score=point.score,
+        score=float(getattr(point, "score", 0.0) or 0.0),
     )
 
 
@@ -341,13 +663,16 @@ def search_nodes(query: str, limit: int, graph_ids: Sequence[str] | None = None)
     vector = encode_query(query)
 
     def run(ids: Sequence[str] | None, n: int) -> list[SearchHit]:
-        response = client.query_points(
-            collection_name=collection,
-            query=vector,
-            using=SPARSE_VECTOR_NAME,
-            query_filter=graph_filter(ids),
-            limit=n,
-            with_payload=True,
+        response = with_retries(
+            lambda: client.query_points(
+                collection_name=collection,
+                query=vector,
+                using=SPARSE_VECTOR_NAME,
+                query_filter=graph_filter(ids),
+                limit=n,
+                with_payload=True,
+            ),
+            label="search_nodes",
         )
         return [_hit(point) for point in response.points]
 
@@ -371,13 +696,16 @@ def _scroll(client: QdrantClient, collection: str, graph_ids: Sequence[str] | No
     records: list = []
     offset = None
     while len(records) < limit:
-        page, offset = client.scroll(
-            collection_name=collection,
-            scroll_filter=graph_filter(graph_ids),
-            limit=min(SCROLL_PAGE, limit - len(records)),
-            offset=offset,
-            with_payload=True,
-            with_vectors=False,
+        page, offset = with_retries(
+            lambda: client.scroll(
+                collection_name=collection,
+                scroll_filter=graph_filter(graph_ids),
+                limit=min(SCROLL_PAGE, limit - len(records)),
+                offset=offset,
+                with_payload=True,
+                with_vectors=False,
+            ),
+            label="scroll",
         )
         records.extend(page)
         if offset is None:
@@ -457,22 +785,26 @@ def fetch_graph(limit: int, graph_ids: Sequence[str] | None = None) -> GraphResp
     if cached is not None and now - cached[0] < _GRAPH_FETCH_TTL:
         return cached[1]
 
-    collection = ensure_collection()
-    client = get_client()
-
     if graph_ids is not None and len(graph_ids) == 0:
         return GraphResponse(nodes=[], edges=[])
 
-    if graph_ids is None:
-        res = _build_graph(_scroll(client, collection, None, limit))
-        _graph_fetch_cache[cache_key] = (now, res)
-        return res
+    try:
+        collection = ensure_collection()
+        client = get_client()
+        if graph_ids is None:
+            res = _build_graph(_scroll(client, collection, None, limit))
+        else:
+            # The node limit applies per document so one big file doesn't hide the others.
+            records: list = []
+            for graph_id in graph_ids:
+                records.extend(_scroll(client, collection, [graph_id], limit))
+            res = _build_graph(records)
+    except Exception as exc:
+        if cached is not None and is_transient_error(exc):
+            print(f"[qdrant] graph fetch unavailable ({exc}); serving the cached graph", flush=True)
+            return cached[1]
+        raise
 
-    # The node limit applies per document so one big file doesn't hide the others.
-    records: list = []
-    for graph_id in graph_ids:
-        records.extend(_scroll(client, collection, [graph_id], limit))
-    res = _build_graph(records)
     _graph_fetch_cache[cache_key] = (now, res)
     return res
 
@@ -481,13 +813,24 @@ def delete_graph_nodes(graph_id: str) -> int:
     collection = ensure_collection()
     client = get_client()
     flt = graph_filter([graph_id])
-    count = client.count(collection_name=collection, count_filter=flt, exact=True).count
-    client.delete(collection_name=collection, points_selector=models.FilterSelector(filter=flt), wait=True)
+    count = with_retries(
+        lambda: client.count(collection_name=collection, count_filter=flt, exact=True).count,
+        label="delete_count",
+    )
+    with_retries(
+        lambda: client.delete(
+            collection_name=collection,
+            points_selector=models.FilterSelector(filter=flt),
+            wait=True,
+        ),
+        label="delete_graph",
+    )
     invalidate_caches()
     return count
 
 
 def clear_collection() -> int:
+    global _last_ensured
     client = get_client()
     collection = ensure_collection()
     count = 0
@@ -502,6 +845,8 @@ def clear_collection() -> int:
         pass
 
     invalidate_caches()
+    _last_ensured = 0.0
     ensure_collection()
     registry.clear_graphs()
+    registry.reset_workspace_cache()
     return count

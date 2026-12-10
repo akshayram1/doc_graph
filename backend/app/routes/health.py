@@ -22,5 +22,7 @@ def status(settings: Settings = Depends(get_settings)) -> dict[str, Any]:
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "collection": settings.qdrant_collection,
         "qdrantConfigured": bool(settings.qdrant_url),
-        "chatConfigured": bool(settings.groq_api_key),
+        "chatConfigured": bool(settings.api_keys),
+        "apiKeyCount": len(settings.api_keys),
+        "maxUploadMb": settings.max_upload_mb,
     }

@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import Sequence
 
 import httpx
@@ -5,7 +6,13 @@ import httpx
 from app.config import get_settings
 from app.schemas import ChatMessage, ChatResponse, SearchHit
 from app.services import registry
-from app.services.store import fetch_graph, search_nodes
+from app.services.keypool import (
+    exhausted_message,
+    get_key_pool,
+    provider_detail,
+    retry_after_seconds,
+)
+from app.services.store import fetch_graph, retrieve_nodes
 
 SYSTEM_PROMPT = (
     "You are Graph Mentor AI, an intelligent, friendly, and conversational assistant for the Graph Mentor Knowledge Graph platform.\n\n"
@@ -13,7 +20,11 @@ SYSTEM_PROMPT = (
     "- You have access to a rich university knowledge graph in Qdrant containing: students (CGPA, skills), faculty (departments, courses taught), "
     "courses, skills, companies, job roles, and placement records.\n"
     "- When graph context is provided below, synthesize a clear, well-structured, and accurate answer. "
-    "Cite the relevant node keys in brackets, e.g. [node-key].\n\n"
+    "Cite the relevant node keys in brackets, e.g. [node-key].\n"
+    "- The context also includes entities connected to the matches; use those relationships to answer "
+    "questions about who teaches what, where someone works, which skills a course needs, and so on.\n"
+    "- Only say that an entity is missing after checking every provided context entry; if a related "
+    "entity is present, say what is known about it instead of claiming nothing was found.\n\n"
     "Conversation & Context Guidelines:\n"
     "- You have full conversational memory of prior messages in the current session. Always understand pronouns and follow-up questions "
     "(such as 'his skills', 'what about him', 'where did she get placed', 'who teaches that') in reference to previously mentioned entities.\n"
@@ -31,11 +42,96 @@ class ChatNotConfigured(RuntimeError):
     pass
 
 
-def build_context(hits: list[SearchHit], names: dict[str, str]) -> str:
-    return "\n\n".join(
-        f"[{hit.key}] {hit.label} (document: {names.get(hit.graph_id, hit.graph_id)})\n{hit.text}"
-        for hit in hits
-    )
+class ChatUnavailable(RuntimeError):
+    """Groq timed out, rate-limited us, or returned an error. Safe to retry later."""
+
+
+async def _complete(payload: dict, *, timeout: float = 30, attempts: int = 3) -> dict:
+    """Call Groq, riding out 429s and 5xx instead of returning a 500.
+
+    A key that is limited is set aside and the next key answers, so one
+    exhausted key does not stop the chat.
+    """
+    settings = get_settings()
+    pool = get_key_pool(settings)
+    if not pool:
+        raise ChatNotConfigured("No Groq API key is set (GROQ_API_KEY / GROQ_API_KEYS)")
+    total = attempts + len(pool) - 1
+    delay = 1.5
+    last_error = "Groq did not answer"
+
+    for attempt in range(total):
+        picked = pool.pick()
+        if picked is None:
+            raise ChatUnavailable(exhausted_message(pool))
+        index, api_key = picked
+        try:
+            async with httpx.AsyncClient(timeout=timeout) as client:
+                response = await client.post(
+                    f"{settings.groq_base_url}/chat/completions",
+                    headers={"Authorization": f"Bearer {api_key}"},
+                    json=payload,
+                )
+        except httpx.HTTPError as exc:
+            last_error = f"Groq is unreachable ({exc.__class__.__name__})"
+            if attempt + 1 >= total:
+                break
+            await asyncio.sleep(delay)
+            delay *= 2
+            continue
+
+        if response.status_code < 400:
+            return response.json()
+
+        detail = provider_detail(response)
+        if response.status_code in (401, 403):
+            pool.cool_down(index, 3600, detail)
+            last_error = "Groq rejected one API key; trying another key."
+            if pool.available:
+                continue
+            raise ChatUnavailable(exhausted_message(pool))
+        if response.status_code == 429:
+            pool.cool_down(index, retry_after_seconds(response, detail, attempt), detail)
+            last_error = "Groq is rate limiting requests (429 Too Many Requests)."
+            if pool.available:
+                continue
+            raise ChatUnavailable(exhausted_message(pool))
+        if response.status_code >= 500:
+            last_error = f"Groq returned {response.status_code}."
+        else:
+            snippet = detail.replace("\n", " ")[:200]
+            raise ChatUnavailable(f"Groq rejected the request ({response.status_code}): {snippet}")
+
+        if attempt + 1 >= total:
+            break
+        await asyncio.sleep(delay)
+        delay *= 2
+
+    raise ChatUnavailable(f"{last_error} Please try again in a few seconds.")
+
+
+def build_context(
+    hits: list[SearchHit],
+    names: dict[str, str],
+    max_chars_per_hit: int = 700,
+    max_total_chars: int = 12_000,
+) -> str:
+    """Context blocks for the answer, trimmed to stay inside the model's TPM budget."""
+    blocks: list[str] = []
+    total = 0
+    for hit in hits:
+        text = (hit.text or "").strip()
+        if len(text) > max_chars_per_hit:
+            text = text[:max_chars_per_hit].rstrip() + "…"
+        block = (
+            f"[{hit.key}] {hit.label} ({hit.type}, document: "
+            f"{names.get(hit.graph_id, hit.graph_id)})\n{text}"
+        ).strip()
+        if blocks and total + len(block) > max_total_chars:
+            break
+        blocks.append(block)
+        total += len(block) + 2
+    return "\n\n".join(blocks)
 
 
 def shared_entities(graph_ids: Sequence[str], names: dict[str, str], limit: int) -> str:
@@ -100,23 +196,21 @@ async def contextualize_query(message: str, history: Sequence[ChatMessage]) -> s
 
     settings = get_settings()
     try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            resp = await client.post(
-                f"{settings.groq_base_url}/chat/completions",
-                headers={"Authorization": f"Bearer {settings.groq_api_key}"},
-                json={
-                    "model": settings.groq_model,
-                    "temperature": 0.0,
-                    "max_tokens": 40,
-                    "messages": [{"role": "user", "content": prompt}],
-                },
-            )
-            if resp.status_code == 200:
-                body = resp.json()
-                resolved = body["choices"][0]["message"]["content"].strip().strip('"').strip("'")
-                if resolved and len(resolved) < 120:
-                    return resolved
+        body = await _complete(
+            {
+                "model": settings.groq_model,
+                "temperature": 0.0,
+                "max_tokens": 40,
+                "messages": [{"role": "user", "content": prompt}],
+            },
+            timeout=10,
+            attempts=2,
+        )
+        resolved = body["choices"][0]["message"]["content"].strip().strip('"').strip("'")
+        if resolved and len(resolved) < 120:
+            return resolved
     except Exception:
+        # A failed rewrite just means we search with the raw message.
         pass
 
     return message
@@ -130,14 +224,14 @@ async def answer_question(
 ) -> ChatResponse:
     settings = get_settings()
 
-    if not settings.groq_api_key:
-        raise ChatNotConfigured("GROQ_API_KEY is not set")
+    if not settings.api_keys:
+        raise ChatNotConfigured("GROQ_API_KEY / GROQ_API_KEYS are not set")
 
     # 1. Resolve search query using chat history context
     search_query = await contextualize_query(message, history)
 
-    # 2. Search knowledge graph
-    hits = search_nodes(search_query, limit, graph_ids)
+    # 2. Search the knowledge graph: BM25 + exact names + one-hop neighbours
+    hits = retrieve_nodes(search_query, max(limit, settings.retrieval_limit), graph_ids)
     valid_hits = [h for h in hits if h.score > 0.0]
     names = {g["id"]: g["name"] for g in registry.list_graphs()}
     context = build_context(valid_hits, names)
@@ -170,14 +264,7 @@ async def answer_question(
         "messages": messages_payload,
     }
 
-    async with httpx.AsyncClient(timeout=30) as client:
-        response = await client.post(
-            f"{settings.groq_base_url}/chat/completions",
-            headers={"Authorization": f"Bearer {settings.groq_api_key}"},
-            json=payload,
-        )
-        response.raise_for_status()
-        body = response.json()
+    body = await _complete(payload)
 
     return ChatResponse(
         answer=body["choices"][0]["message"]["content"],

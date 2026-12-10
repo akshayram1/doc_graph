@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { createChat, uploadFile, type GraphInfo, type UploadResponse } from '@/lib/api';
+import { createChat, getBackendStatus, getUploadJob, startUpload, type GraphInfo, type UploadJobStatus, type UploadResponse } from '@/lib/api';
 import { plural } from '@/lib/format';
 import { useProfileAndTasks } from '@/lib/useProfileAndTasks';
 
@@ -33,6 +33,26 @@ function Modal({ title, subtitle, onClose, children }: { title: string; subtitle
 
 // ---------------------------------------------------------------- upload
 
+const POLL_INTERVAL_MS = 1500;
+const UPLOAD_TIMEOUT_MS = 45 * 60 * 1000;
+
+/** Poll until the backend finishes building the graph. */
+async function waitForUpload(
+  jobId: string,
+  onUpdate: (status: UploadJobStatus) => void
+): Promise<UploadJobStatus> {
+  const deadline = Date.now() + UPLOAD_TIMEOUT_MS;
+  for (;;) {
+    const status = await getUploadJob(jobId);
+    onUpdate(status);
+    if (status.status === 'done' || status.status === 'error') return status;
+    if (Date.now() > deadline) {
+      throw new Error('The graph build did not finish. Check the backend window for details.');
+    }
+    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+  }
+}
+
 export function UploadDialog({
   onClose,
   onUploaded,
@@ -46,14 +66,32 @@ export function UploadDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [debug, setDebug] = useState<string[]>([]);
+  const [progress, setProgress] = useState<{ percent: number; message: string }>({ percent: 0, message: '' });
+  const [limitMb, setLimitMb] = useState(200);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const { logProjectTask } = useProfileAndTasks();
+
+  useEffect(() => {
+    let cancelled = false;
+    void getBackendStatus().then((status) => {
+      if (!cancelled && status?.maxUploadMb) setLimitMb(status.maxUploadMb);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const pick = (f: File | undefined) => {
     if (!f) return;
     const ext = f.name.split('.').pop()?.toLowerCase();
     if (ext !== 'csv' && ext !== 'pdf') {
       setError('Only .pdf and .csv files are supported.');
+      return;
+    }
+    if (limitMb > 0 && f.size > limitMb * 1024 * 1024) {
+      setError(
+        `This file is ${(f.size / (1024 * 1024)).toFixed(1)} MB. The limit is ${limitMb} MB — split it or reduce it first.`
+      );
       return;
     }
     setError(null);
@@ -65,10 +103,25 @@ export function UploadDialog({
     if (!file) return;
     setBusy(true);
     setError(null);
+    setProgress({ percent: 0, message: '' });
     const trace = [`POST /api/upload`, `file ${file.name} (${file.size} bytes)`, name.trim() ? `name ${name.trim()}` : 'name from filename'];
     setDebug(trace);
     try {
-      const result = await uploadFile(file, name);
+      const started = await startUpload(file, name);
+      setDebug([...trace, `job ${started.job_id} queued`]);
+
+      const status = await waitForUpload(started.job_id, (job) => {
+        setProgress({ percent: job.percent ?? 0, message: job.message ?? '' });
+        if (job.debug?.length) setDebug(job.debug.slice(-10));
+      });
+
+      if (status.status === 'error' || !status.result) {
+        const failure = new Error(status.error || 'Upload failed') as Error & { debug?: string[] };
+        failure.debug = status.debug ?? [];
+        throw failure;
+      }
+
+      const result: UploadResponse = status.result;
       setDebug([...(result.debug ?? trace), `saved ${result.ingested_nodes} nodes in ${result.collection}`]);
       logProjectTask(
         'ingestion',
@@ -128,7 +181,7 @@ export function UploadDialog({
               ↑
             </span>
             <strong>Drop a PDF or CSV here</strong>
-            <span className="muted">or click to browse · up to 15 MB</span>
+            <span className="muted">or click to browse · up to {limitMb} MB</span>
           </>
         )}
       </div>
@@ -139,6 +192,19 @@ export function UploadDialog({
       </label>
 
       {error && <div className="alert alert-error">{error}</div>}
+      {busy && (
+        <div
+          className="upload-progress"
+          style={{ height: 6, borderRadius: 999, background: 'var(--line, #e5e7eb)', overflow: 'hidden', marginTop: 4 }}
+          role="progressbar"
+          aria-valuenow={progress.percent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label="Graph build progress"
+        >
+          <div style={{ height: '100%', width: `${progress.percent}%`, background: 'var(--teal)', transition: 'width 0.3s ease' }} />
+        </div>
+      )}
       {debug.length > 0 && (
         <pre className="upload-debug" aria-label="Upload debug log">
           {debug.join('\n')}
@@ -148,7 +214,10 @@ export function UploadDialog({
       <div className="modal-actions">
         {busy && (
           <span className="busy-note">
-            <span className="spinner" /> Extracting entities and relations… this can take a minute.
+            <span className="spinner" />{' '}
+            {progress.message
+              ? `${progress.message}${progress.percent ? ` · ${progress.percent}%` : ''}`
+              : 'Uploading the document…'}
           </span>
         )}
         <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
@@ -270,7 +339,7 @@ export function NewChatDialog({
                   }}
                 >
                   <div className="picker-card-left">
-                    <span className="picker-color-dot" style={{ background: g.color }} />
+                    <span className="picker-color-dot" style={{ background: 'var(--teal)' }} />
                     <div className="picker-info">
                       <span className="picker-title" title={g.name}>{g.name}</span>
                       <span className="picker-meta-count">
@@ -342,7 +411,7 @@ export function ConfirmDialog({
 
   return (
     <Modal title={title} onClose={onClose}>
-      <div style={{ padding: '6px 0 20px', color: 'var(--ink-2)', fontSize: '14px', lineHeight: 1.6 }}>
+      <div style={{ padding: '6px 0 20px', color: 'var(--ink-soft)', fontSize: '14px', lineHeight: 1.6 }}>
         {message}
       </div>
       <div className="modal-actions">

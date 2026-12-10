@@ -14,7 +14,10 @@ import {
   type ChatSummary,
   type GraphInfo,
 } from '@/lib/api';
-import { plural, timeAgo } from '@/lib/format';
+import { timeAgo } from '@/lib/format';
+
+/** Left edge of each card cycles through the notebook palette. */
+const DOC_ACCENTS = ['var(--accent)', 'var(--accent-2)', 'var(--accent-3)', '#7A5C8E'];
 
 export default function DocumentsPage() {
   const router = useRouter();
@@ -77,12 +80,12 @@ export default function DocumentsPage() {
   return (
     <div className="app">
       <TopNav />
-      <main className="workspace">
+      <main className="workspace ws-hub">
         <section className="ws-hero">
           <div>
             <h1>Documents</h1>
             <p className="muted">
-              Upload a PDF or CSV — each file becomes its own knowledge graph you can chat with and explore.
+              Each PDF or CSV you add keeps its own graph. Open one to read the links, or chat across several.
             </p>
           </div>
           <div className="ws-hero-actions">
@@ -124,14 +127,17 @@ export default function DocumentsPage() {
             {graphs === null &&
               [0, 1].map((i) => <div key={i} className="doc-card skeleton" aria-hidden />)}
 
-            {graphs?.map((g) => {
+            {graphs?.map((g, index) => {
               const on = picked.includes(g.id);
               const chatCount = chats.filter((c) => c.graph_ids.includes(g.id)).length;
               return (
                 <article
                   key={g.id}
                   className={`doc-card ${on ? 'is-picked' : ''}`}
-                  style={{ ['--doc' as string]: g.color }}
+                  style={{
+                    ['--doc' as string]: DOC_ACCENTS[index % DOC_ACCENTS.length],
+                    animationDelay: `${index * 40}ms`,
+                  }}
                 >
                   <button
                     type="button"
@@ -144,31 +150,27 @@ export default function DocumentsPage() {
                     {on ? '✓' : ''}
                   </button>
                   <div className="doc-card-body" onClick={() => togglePick(g.id)}>
-                    <span className="doc-chip">{/\.([a-z0-9]{1,5})$/i.exec(g.filename)?.[1].toUpperCase() ?? 'DOC'}</span>
+                    <span className="doc-chip">{/\\.([a-z0-9]{1,5})$/i.exec(g.filename)?.[1].toUpperCase() ?? 'DOC'}</span>
                     <h3>{g.name}</h3>
                     <p className="muted doc-file" title={g.filename}>
                       {g.filename}
                     </p>
                     <div className="doc-stats">
-                      <span>
-                        <b>{g.node_count}</b> nodes
-                      </span>
-                      <span>
-                        <b>{g.edge_count}</b> links
-                      </span>
-                      <span>
-                        <b>{chatCount}</b> {plural(chatCount, 'chat')}
-                      </span>
+                      <span><b>{g.node_count}</b> nodes</span>
+                      <span className="doc-slash" aria-hidden>/</span>
+                      <span><b>{g.edge_count}</b> links</span>
+                      <span className="doc-slash" aria-hidden>/</span>
+                      <span><b>{chatCount}</b> {chatCount === 1 ? 'chat' : 'chats'}</span>
                     </div>
                   </div>
                   <div className="doc-actions">
                     <button type="button" className="btn btn-sm" onClick={() => void quickChat([g.id])}>
                       Chat
                     </button>
-                    <Link className="btn btn-sm btn-ghost" href={`/graph?ids=${g.id}`}>
+                    <Link className="btn btn-sm btn-outline" href={`/graph?ids=${g.id}`}>
                       Graph
                     </Link>
-                    <button type="button" className="btn btn-sm btn-danger" onClick={() => setGraphToDelete(g)}>
+                    <button type="button" className="doc-delete" onClick={() => setGraphToDelete(g)}>
                       Delete
                     </button>
                     <span className="spacer" />
@@ -181,8 +183,19 @@ export default function DocumentsPage() {
 
           {graphs !== null && graphs.length === 0 && !error && (
             <div className="empty-card">
+              <svg className="empty-art" viewBox="0 0 140 84" aria-hidden>
+                <line x1="26" y1="26" x2="70" y2="44" />
+                <line x1="70" y1="44" x2="114" y2="22" />
+                <line x1="70" y1="44" x2="46" y2="70" />
+                <line x1="70" y1="44" x2="104" y2="66" />
+                <circle cx="26" cy="26" r="7" />
+                <circle cx="70" cy="44" r="10" className="hot" />
+                <circle cx="114" cy="22" r="6" />
+                <circle cx="46" cy="70" r="6" />
+                <circle cx="104" cy="66" r="7" />
+              </svg>
               <strong>No documents yet</strong>
-              <p className="muted">Upload your first PDF or CSV to build a knowledge graph.</p>
+              <p>Upload your first PDF or CSV</p>
             </div>
           )}
         </section>

@@ -1,3 +1,5 @@
+import traceback
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -10,8 +12,8 @@ from app.routes.health import router as health_router
 from app.routes.ingest import router as ingest_router
 from app.routes.nodes import router as nodes_router
 from app.routes.search import router as search_router
-from app.services.chat import ChatNotConfigured
-from app.services.store import StoreNotConfigured
+from app.services.chat import ChatNotConfigured, ChatUnavailable
+from app.services.store import StoreNotConfigured, StoreUnavailable, is_transient_error
 
 settings = get_settings()
 
@@ -45,6 +47,53 @@ async def handle_store_not_configured(request: Request, exc: StoreNotConfigured)
     return JSONResponse(
         status_code=503,
         content={"detail": f"Qdrant is not configured: {exc}"},
+    )
+
+
+@app.exception_handler(StoreUnavailable)
+async def handle_store_unavailable(request: Request, exc: StoreUnavailable) -> JSONResponse:
+    """A DNS/network blip is a temporary outage, not a bug in the request."""
+    print(f"[store] unavailable on {request.method} {request.url.path}: {exc}", flush=True)
+    return JSONResponse(
+        status_code=503,
+        content={
+            "detail": (
+                "Qdrant is unreachable right now (DNS or network problem). "
+                "Your data is safe; check the connection and try again."
+            )
+        },
+        headers={"Retry-After": "5"},
+    )
+
+
+@app.exception_handler(ChatUnavailable)
+async def handle_chat_unavailable(request: Request, exc: ChatUnavailable) -> JSONResponse:
+    return JSONResponse(
+        status_code=503,
+        content={"detail": str(exc) or "The chat model is busy. Please try again."},
+        headers={"Retry-After": "5"},
+    )
+
+
+@app.exception_handler(Exception)
+async def handle_unexpected(request: Request, exc: Exception) -> JSONResponse:
+    """Return readable JSON for anything left over, and keep the traceback in the log."""
+    if is_transient_error(exc):
+        return JSONResponse(
+            status_code=503,
+            content={
+                "detail": (
+                    "A network dependency (Qdrant) is unreachable right now. "
+                    "Check the connection and try again."
+                )
+            },
+            headers={"Retry-After": "5"},
+        )
+
+    traceback.print_exception(type(exc), exc, exc.__traceback__)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": f"{type(exc).__name__}: {str(exc)[:300]}"},
     )
 
 

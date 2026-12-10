@@ -20,6 +20,7 @@ export type BackendStatus = {
   qdrant_nodes_count?: number;
   qdrantConfigured?: boolean;
   chatConfigured?: boolean;
+  maxUploadMb?: number;
 };
 
 /** One uploaded document = one graph. */
@@ -103,6 +104,33 @@ export type UploadResponse = {
   ingested_nodes: number;
   collection?: string;
   debug?: string[];
+  timings?: Record<string, number>;
+  cached?: boolean;
+};
+
+export type UploadJobAccepted = {
+  job_id: string;
+  filename: string;
+  size: number;
+  max_upload_mb: number;
+  debug?: string[];
+};
+
+export type UploadJobStatus = {
+  job_id: string;
+  status: 'queued' | 'extracting' | 'saving' | 'done' | 'error';
+  stage?: string;
+  message?: string;
+  percent?: number;
+  done?: number;
+  total?: number;
+  chunks_total?: number;
+  chunks_processed?: number;
+  chunks_failed?: number;
+  timings?: Record<string, number>;
+  error?: string | null;
+  result?: UploadResponse | null;
+  debug?: string[];
 };
 
 export type ApiFailure = Error & { debug?: string[] };
@@ -144,9 +172,10 @@ export function clearClientApiCache() {
   inFlight.clear();
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: RequestInit, options?: { noCache?: boolean }): Promise<T> {
   const method = (init?.method || 'GET').toUpperCase();
   const isGet = method === 'GET';
+  const cacheable = isGet && !options?.noCache;
 
   // Invalidate cache on mutations
   if (!isGet) {
@@ -154,7 +183,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   // Check client cache for GET requests
-  if (isGet) {
+  if (cacheable) {
     const cached = apiCache.get(path);
     if (cached && Date.now() - cached.time < CACHE_TTL_MS) {
       return cached.data as T;
@@ -180,13 +209,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       throw await readError(response);
     }
     const data = await response.json();
-    if (isGet) {
+    if (cacheable) {
       apiCache.set(path, { time: Date.now(), data });
     }
     return data as T;
   })();
 
-  if (isGet) {
+  if (cacheable) {
     inFlight.set(path, exec as Promise<unknown>);
     exec.finally(() => inFlight.delete(path));
   }
@@ -223,13 +252,17 @@ export const deleteGraph = (id: string) => {
 export const getGraph = (graphIds: string[]) =>
   request<GraphData>(`/api/graph?graph_ids=${encodeURIComponent(graphIds.join(','))}`);
 
-export function uploadFile(file: File, name?: string): Promise<UploadResponse> {
+/** Uploads the file and returns a job id right away; the graph is built in the background. */
+export function startUpload(file: File, name?: string): Promise<UploadJobAccepted> {
   clearClientApiCache();
   const formData = new FormData();
   formData.append('file', file);
   if (name?.trim()) formData.append('name', name.trim());
-  return request<UploadResponse>('/api/upload', { method: 'POST', body: formData });
+  return request<UploadJobAccepted>('/api/upload', { method: 'POST', body: formData });
 }
+
+export const getUploadJob = (jobId: string) =>
+  request<UploadJobStatus>(`/api/upload/${encodeURIComponent(jobId)}`, undefined, { noCache: true });
 
 // ---------------------------------------------------------------- chats
 

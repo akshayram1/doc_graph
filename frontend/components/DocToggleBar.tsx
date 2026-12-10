@@ -10,7 +10,7 @@ type Props = {
   disabled?: boolean;
 };
 
-/** Multi-select row of document graphs. Selected ones are filled with the document colour. */
+/** Multi-select row of document graphs. Selected chips are solid teal with a check. */
 export default function DocToggleBar({ graphs, selected, onChange, label = 'Graphs', disabled }: Props) {
   const all = graphs.length > 0 && graphs.every((g) => selected.includes(g.id));
 
@@ -29,7 +29,6 @@ export default function DocToggleBar({ graphs, selected, onChange, label = 'Grap
               key={g.id}
               type="button"
               className={`doc-toggle ${on ? 'is-on' : ''}`}
-              style={{ ['--doc' as string]: g.color }}
               onClick={() => toggle(g.id)}
               aria-pressed={on}
               disabled={disabled}
@@ -43,17 +42,17 @@ export default function DocToggleBar({ graphs, selected, onChange, label = 'Grap
             </button>
           );
         })}
-        {graphs.length > 1 && (
-          <button
-            type="button"
-            className="doc-toggle-all"
-            onClick={() => onChange(all ? [] : graphs.map((g) => g.id))}
-            disabled={disabled}
-          >
-            {all ? 'Clear' : 'Select all'}
-          </button>
-        )}
       </div>
+      {graphs.length > 1 && (
+        <button
+          type="button"
+          className="doc-toggle-all"
+          onClick={() => onChange(all ? [] : graphs.map((g) => g.id))}
+          disabled={disabled}
+        >
+          {all ? 'Clear' : 'Select all'}
+        </button>
+      )}
     </div>
   );
 }

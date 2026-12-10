@@ -13,7 +13,7 @@ import {
 } from 'd3-force';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getGraph, type GraphData, type GraphInfo, type GraphNode } from '@/lib/api';
-import { relationLabel, typeStyle } from '@/lib/nodeTypes';
+import { relationLabel, resolveTypeColor, typeStyle } from '@/lib/nodeTypes';
 
 type SimNode = GraphNode & SimulationNodeDatum & { degree: number; r: number };
 type SimLink = SimulationLinkDatum<SimNode> & { type: string; cross: boolean; source: SimNode; target: SimNode };
@@ -44,10 +44,15 @@ const LAYOUTS: { id: Layout; label: string }[] = [
 
 const MIN_ZOOM = 0.15;
 const MAX_ZOOM = 5;
-const FONT = '500 12px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
+
+function readVar(el: Element | null, name: string, fallback: string) {
+  if (!el) return fallback;
+  const value = getComputedStyle(el).getPropertyValue(name).trim();
+  return value || fallback;
+}
 
 function radiusFor(degree: number) {
-  return Math.min(6 + Math.sqrt(degree) * 2.6, 20);
+  return Math.min(22, Math.max(5, 4 + Math.sqrt(degree) * 2.4));
 }
 
 function ringPositions(ids: string[], radius: number) {
@@ -84,6 +89,8 @@ export default function GraphVisualizer({
   const [hovered, setHovered] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [legendOpen, setLegendOpen] = useState(true);
+  const [showAllTypes, setShowAllTypes] = useState(false);
+  const [tip, setTip] = useState<{ uid: string; x: number; y: number } | null>(null);
 
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -367,22 +374,6 @@ export default function GraphVisualizer({
     }
   }, [focusUid, visible.keep, centerOn]);
 
-  // Gently pulse highlighted nodes.
-  useEffect(() => {
-    if (highlightSet.size === 0) {
-      requestDraw();
-      return;
-    }
-    let id = 0;
-    const started = performance.now();
-    const loop = () => {
-      drawRef.current();
-      if (performance.now() - started < 6000) id = requestAnimationFrame(loop);
-    };
-    id = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(id);
-  }, [highlightSet, requestDraw]);
-
   // ------------------------------------------------------------ drawing
 
   drawRef.current = () => {
@@ -394,23 +385,18 @@ export default function GraphVisualizer({
     const { k, x: tx, y: ty } = viewRef.current;
     const nodes = nodesRef.current;
     const links = linksRef.current;
-    const css = getComputedStyle(canvas);
-    const ink = css.getPropertyValue('--graph-ink').trim() || '#0f172a';
-    const edgeColor = css.getPropertyValue('--graph-edge').trim() || '#94a3b8';
-    const dotColor = css.getPropertyValue('--graph-dot').trim() || '#e2e8f0';
-    const halo = css.getPropertyValue('--graph-halo').trim() || '#ffffff';
+    const ink = readVar(canvas, '--graph-ink', '#1e2b2a');
+    const inkSoft = readVar(canvas, '--ink-soft', '#4e6360');
+    const edgeColor = readVar(canvas, '--graph-edge', '#bfe0da');
+    const edgeActive = readVar(canvas, '--graph-edge-active', '#1F1B16');
+    const halo = readVar(canvas, '--graph-halo', '#F4EFE6');
+    const accent = readVar(canvas, '--accent', '#C4532D');
+    const crossColor = readVar(canvas, '--accent-3', '#D9A441');
+    const clusterFill = readVar(canvas, '--graph-cluster', 'rgba(191, 224, 218, 0.45)');
+    const fontStack = "'DM Sans', 'Segoe UI', ui-sans-serif, system-ui, sans-serif";
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-
-    // Dot grid in screen space, moving with the pan.
-    const gap = 26 * Math.max(0.6, Math.min(k, 1.6));
-    ctx.fillStyle = dotColor;
-    for (let gx = ((tx % gap) + gap) % gap; gx < w; gx += gap) {
-      for (let gy = ((ty % gap) + gap) % gap; gy < h; gy += gap) {
-        ctx.fillRect(gx, gy, 1.4, 1.4);
-      }
-    }
 
     ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * tx, dpr * ty);
 
@@ -419,30 +405,42 @@ export default function GraphVisualizer({
     const focusSet = focus ? new Set([focus, ...(stats.adjacency.get(focus) ?? [])]) : null;
     const dimmingBy: Set<string> | null =
       focusSet ?? (searchSet.size > 0 ? searchSet : highlightSet.size > 0 ? highlightSet : null);
-    const pulse = (Math.sin(performance.now() / 320) + 1) / 2;
 
-    // Document territories when several documents are laid out apart.
-    if (multiDoc && layout === 'documents') {
+    // Soft hulls keep each cluster readable in the two grouped layouts.
+    if (layout !== 'network') {
+      const byDoc = layout === 'documents';
       const groups = new Map<string, SimNode[]>();
-      for (const n of nodes) groups.set(n.graph_id, [...(groups.get(n.graph_id) ?? []), n]);
-      for (const [gid, members] of groups) {
+      for (const n of nodes) {
+        const key = byDoc ? n.graph_id : n.type;
+        groups.set(key, [...(groups.get(key) ?? []), n]);
+      }
+      // By type can have dozens of groups: hull only the largest, so the
+      // canvas keeps its contrast instead of turning into a pale wash.
+      const entries = [...groups.entries()]
+        .filter(([, members]) => members.length >= (byDoc ? 2 : 4))
+        .sort((a, b) => b[1].length - a[1].length)
+        .slice(0, byDoc ? groups.size : 8);
+      for (const [key, members] of entries) {
         const cx = members.reduce((s, n) => s + (n.x ?? 0), 0) / members.length;
         const cy = members.reduce((s, n) => s + (n.y ?? 0), 0) / members.length;
         const rad = Math.max(...members.map((n) => Math.hypot((n.x ?? 0) - cx, (n.y ?? 0) - cy) + n.r)) + 34;
-        const color = graphById.get(gid)?.color ?? '#94a3b8';
         ctx.beginPath();
         ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-        ctx.fillStyle = `${color}0f`;
+        ctx.fillStyle = clusterFill;
+        ctx.globalAlpha = byDoc ? 1 : 0.16;
         ctx.fill();
-        ctx.setLineDash([6 / k, 6 / k]);
-        ctx.strokeStyle = `${color}55`;
-        ctx.lineWidth = 1.2 / k;
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.font = `600 ${13 / k}px ui-sans-serif, system-ui, sans-serif`;
-        ctx.fillStyle = color;
-        ctx.textAlign = 'center';
-        ctx.fillText(graphById.get(gid)?.name ?? gid, cx, cy - rad - 8 / k);
+        ctx.globalAlpha = 1;
+        if (byDoc) {
+          ctx.setLineDash([6 / k, 6 / k]);
+          ctx.strokeStyle = edgeColor;
+          ctx.lineWidth = 1.2 / k;
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.font = `600 ${13 / k}px ${fontStack}`;
+          ctx.fillStyle = inkSoft;
+          ctx.textAlign = 'center';
+          ctx.fillText(graphById.get(key)?.name ?? key, cx, cy - rad - 8 / k);
+        }
       }
     }
 
@@ -467,9 +465,9 @@ export default function GraphVisualizer({
       const cx = (x1 + x2) / 2 - uy * bend;
       const cy = (y1 + y2) / 2 + ux * bend;
 
-      ctx.globalAlpha = active ? 0.95 : lit ? (link.cross ? 0.8 : 0.55) : 0.08;
-      ctx.strokeStyle = link.cross ? '#a855f7' : active ? ink : edgeColor;
-      ctx.lineWidth = (active ? 1.8 : link.cross ? 1.5 : 1) / Math.sqrt(k);
+      ctx.globalAlpha = active ? 1 : lit ? (link.cross ? 0.75 : 0.6) : 0.08;
+      ctx.strokeStyle = active ? edgeActive : link.cross ? crossColor : edgeColor;
+      ctx.lineWidth = (active ? 1.8 : 1) / Math.sqrt(k);
       if (link.cross) ctx.setLineDash([5 / k, 4 / k]);
       ctx.beginPath();
       ctx.moveTo(x1, y1);
@@ -485,7 +483,7 @@ export default function GraphVisualizer({
         const size = (active ? 7 : 5.5) / Math.sqrt(k);
         const bx = ax / al;
         const by = ay / al;
-        ctx.fillStyle = active ? ink : edgeColor;
+        ctx.fillStyle = active ? edgeActive : edgeColor;
         ctx.beginPath();
         ctx.moveTo(x2, y2);
         ctx.lineTo(x2 - bx * size - by * size * 0.55, y2 - by * size + bx * size * 0.55);
@@ -501,7 +499,7 @@ export default function GraphVisualizer({
         const my = 0.25 * y1 + 0.5 * cy + 0.25 * y2;
         const text = link.cross ? 'same entity' : relationLabel(link.type);
         ctx.globalAlpha = 1;
-        ctx.font = `500 ${10.5 / k}px ui-sans-serif, system-ui, sans-serif`;
+        ctx.font = `500 ${10.5 / k}px ${fontStack}`;
         const tw = ctx.measureText(text).width;
         const padX = 5 / k;
         const bh = 16 / k;
@@ -509,7 +507,7 @@ export default function GraphVisualizer({
         ctx.strokeStyle = edgeColor;
         ctx.lineWidth = 1 / k;
         ctx.beginPath();
-        ctx.roundRect(mx - tw / 2 - padX, my - bh / 2, tw + padX * 2, bh, 8 / k);
+        ctx.roundRect(mx - tw / 2 - padX, my - bh / 2, tw + padX * 2, bh, 4 / k);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = ink;
@@ -522,68 +520,83 @@ export default function GraphVisualizer({
     ctx.globalAlpha = 1;
 
     // Nodes
-    const hubCut = [...nodes].sort((a, b) => b.degree - a.degree)[Math.min(7, nodes.length - 1)]?.degree ?? 0;
+    const ranked = [...nodes].sort((a, b) => b.degree - a.degree);
+    const labelCut = ranked[Math.min(19, ranked.length - 1)]?.degree ?? 0;
+    const zoomCut = ranked[Math.min(49, ranked.length - 1)]?.degree ?? 0;
     const labelQueue: { n: SimNode; strong: boolean }[] = [];
 
     for (const n of nodes) {
       if (n.x == null || n.y == null) continue;
-      const style = typeStyle(n.type);
+      const nodeColor = resolveTypeColor(canvas, n.type);
       const lit = !dimmingBy || dimmingBy.has(n.uid);
       const isSel = n.uid === selected;
       const isHot = highlightSet.has(n.uid);
+      const loose = n.degree === 0;
 
-      ctx.globalAlpha = lit ? 1 : 0.14;
+      // Isolated dots stay small and faded so the canvas does not look noisy.
+      ctx.globalAlpha = loose && lit ? 0.3 : lit ? 1 : 0.22;
 
       if (isHot) {
         ctx.beginPath();
-        ctx.arc(n.x, n.y, n.r + 6 + pulse * 6, 0, Math.PI * 2);
-        ctx.fillStyle = `${style.color}${Math.round(40 + (1 - pulse) * 40).toString(16).padStart(2, '0')}`;
+        ctx.arc(n.x, n.y, n.r + 7, 0, Math.PI * 2);
+        ctx.fillStyle = nodeColor;
+        ctx.globalAlpha = 0.16;
         ctx.fill();
+        ctx.globalAlpha = 1;
       }
       if (isSel) {
         ctx.beginPath();
         ctx.arc(n.x, n.y, n.r + 5, 0, Math.PI * 2);
-        ctx.strokeStyle = ink;
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 2 / k;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, n.r + 8, 0, Math.PI * 2);
+        ctx.strokeStyle = halo;
         ctx.lineWidth = 2 / k;
         ctx.stroke();
       }
 
       ctx.beginPath();
       ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
-      ctx.fillStyle = style.color;
+      ctx.fillStyle = nodeColor;
       ctx.fill();
-      ctx.lineWidth = multiDoc ? 3 : 1.5;
-      ctx.strokeStyle = multiDoc ? graphById.get(n.graph_id)?.color ?? halo : halo;
+      ctx.lineWidth = 1.5 / k;
+      ctx.strokeStyle = halo;
       ctx.stroke();
-      if (multiDoc) {
-        ctx.beginPath();
-        ctx.arc(n.x, n.y, n.r - 1.5, 0, Math.PI * 2);
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = halo;
-        ctx.stroke();
-      }
 
       const strong = isSel || isHot || n.uid === hovered || searchSet.has(n.uid);
       const showLabel =
-        strong || (focusSet?.has(n.uid) ?? false) || (!dimmingBy && (k > 1.05 || n.degree >= hubCut));
+        !loose &&
+        (strong ||
+          (focusSet?.has(n.uid) ?? false) ||
+          (!dimmingBy && (n.degree >= labelCut || (k > 1.5 && n.degree >= zoomCut))));
       if (showLabel && lit) labelQueue.push({ n, strong });
     }
 
-    // Labels last so they sit above every node.
+    // Labels last so they sit above every node. Strong labels win collisions.
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
+    labelQueue.sort((a, b) => Number(b.strong) - Number(a.strong));
+    const placed: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
     for (const { n, strong } of labelQueue) {
-      const size = (strong ? 12.5 : 11.5) / k;
-      ctx.font = `${strong ? 650 : 500} ${size}px ui-sans-serif, system-ui, -apple-system, sans-serif`;
+      const size = 12 / k;
+      ctx.font = `${strong ? 600 : 500} ${size}px ${fontStack}`;
       const text = n.label.length > 34 ? `${n.label.slice(0, 32)}…` : n.label;
-      const y = (n.y ?? 0) + n.r + 4 / k;
+      const tw = ctx.measureText(text).width;
+      const lx = n.x ?? 0;
+      const ly = (n.y ?? 0) + n.r + 5 / k;
+      const box = { x1: lx - tw / 2 - 3 / k, y1: ly - 2 / k, x2: lx + tw / 2 + 3 / k, y2: ly + size + 2 / k };
+      const clash = placed.some((p) => box.x1 < p.x2 && box.x2 > p.x1 && box.y1 < p.y2 && box.y2 > p.y1);
+      if (clash && !strong) continue;
+      placed.push(box);
       ctx.globalAlpha = 1;
       ctx.lineJoin = 'round';
       ctx.lineWidth = 4 / k;
       ctx.strokeStyle = halo;
-      ctx.strokeText(text, n.x ?? 0, y);
+      ctx.strokeText(text, lx, ly);
       ctx.fillStyle = ink;
-      ctx.fillText(text, n.x ?? 0, y);
+      ctx.fillText(text, lx, ly);
     }
     ctx.textBaseline = 'alphabetic';
     ctx.globalAlpha = 1;
@@ -672,6 +685,12 @@ export default function GraphVisualizer({
       const uid = hit?.uid ?? null;
       if (uid !== hovered) setHovered(uid);
       e.currentTarget.style.cursor = hit ? 'pointer' : 'grab';
+      if (hit && hit.x != null && hit.y != null) {
+        const v = viewRef.current;
+        setTip({ uid: hit.uid, x: hit.x * v.k + v.x, y: hit.y * v.k + v.y });
+      } else if (tip) {
+        setTip(null);
+      }
       return;
     }
     const dx = e.clientX - drag.startX;
@@ -762,6 +781,8 @@ export default function GraphVisualizer({
 
   const shownDocs = graphIds.map((id) => graphById.get(id)).filter(Boolean) as GraphInfo[];
   const empty = data && data.nodes.length === 0;
+  const totalNodes = graphIds.reduce((sum, id) => sum + (graphById.get(id)?.node_count ?? 0), 0);
+  const tipNode = tip ? (data?.nodes.find((n) => n.uid === tip.uid) ?? null) : null;
 
   return (
     <div className={`gx ${fullscreen ? 'gx-fullscreen' : ''}`}>
@@ -772,7 +793,12 @@ export default function GraphVisualizer({
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
-          onPointerLeave={() => !dragRef.current && setHovered(null)}
+          onPointerLeave={() => {
+            if (!dragRef.current) {
+              setHovered(null);
+              setTip(null);
+            }
+          }}
           onDoubleClick={(e) => {
             const hit = nodeAt(e.clientX, e.clientY);
             if (hit) {
@@ -783,6 +809,24 @@ export default function GraphVisualizer({
           }}
           aria-label="Knowledge graph canvas"
         />
+
+        {tip && tipNode && (
+          <div className="gx-tip" style={{ left: tip.x, top: tip.y }} role="tooltip">
+            <span className="gx-tip-title">{tipNode.label}</span>
+            <span className="gx-tip-row">
+              <span
+                className="gx-tip-type"
+                style={{
+                  color: typeStyle(tipNode.type).cssColor,
+                  background: `color-mix(in srgb, ${typeStyle(tipNode.type).cssColor} 16%, transparent)`,
+                }}
+              >
+                {typeStyle(tipNode.type).label}
+              </span>
+              <span className="gx-tip-count">{stats.adjacency.get(tipNode.uid)?.size ?? 0} connections</span>
+            </span>
+          </div>
+        )}
 
         {/* Top-left: title + documents legend */}
         <div className="gx-card gx-legend">
@@ -795,6 +839,11 @@ export default function GraphVisualizer({
               ▾
             </span>
           </button>
+          {legendOpen && totalNodes > (data?.nodes.length ?? 0) && (
+            <p className="gx-cap-note">
+              Showing the {data?.nodes.length ?? 0} most connected nodes of {totalNodes}.
+            </p>
+          )}
           {legendOpen && shownDocs.length > 0 && (
             <ul className="gx-docs">
               {shownDocs.map((doc) => {
@@ -814,7 +863,7 @@ export default function GraphVisualizer({
                       }
                       title={hidden ? 'Show this document' : 'Hide this document'}
                     >
-                      <span className="gx-swatch" style={{ background: doc.color }} />
+                      <span className="gx-swatch" style={{ background: 'var(--teal)' }} />
                       <span className="gx-doc-name">{doc.name}</span>
                       <span className="gx-count">{stats.graphCounts.get(doc.id) ?? 0}</span>
                     </button>
@@ -862,7 +911,7 @@ export default function GraphVisualizer({
                     className="gx-result"
                     onClick={() => select(n.uid, true)}
                   >
-                    <span className="gx-swatch" style={{ background: typeStyle(n.type).color }} />
+                    <span className="gx-swatch" style={{ background: typeStyle(n.type).cssColor }} />
                     <span className="gx-result-label">{n.label}</span>
                     <span className="gx-result-type">{typeStyle(n.type).label}</span>
                   </button>
@@ -909,7 +958,7 @@ export default function GraphVisualizer({
         {/* Bottom-left: type filters */}
         {stats.types.length > 0 && (
           <div className="gx-card gx-types">
-            {stats.types.map(([type, count]) => {
+            {(showAllTypes ? stats.types : stats.types.slice(0, 6)).map(([type, count]) => {
               const style = typeStyle(type);
               const off = hiddenTypes.has(type);
               return (
@@ -930,12 +979,22 @@ export default function GraphVisualizer({
                   }
                   title={`${off ? 'Show' : 'Hide'} ${style.label} nodes · double-click to show only these`}
                 >
-                  <span className="gx-swatch" style={{ background: style.color }} />
+                  <span className="gx-swatch" style={{ background: style.cssColor }} />
                   {style.label}
                   <span className="gx-count">{count}</span>
                 </button>
               );
             })}
+            {stats.types.length > 6 && (
+              <button
+                type="button"
+                className="gx-more"
+                onClick={() => setShowAllTypes((v) => !v)}
+                aria-expanded={showAllTypes}
+              >
+                {showAllTypes ? 'Show fewer' : `+${stats.types.length - 6} more`}
+              </button>
+            )}
             {hiddenTypes.size > 0 && (
               <button type="button" className="gx-type gx-reset" onClick={() => setHiddenTypes(new Set())}>
                 Show all
@@ -1004,9 +1063,12 @@ export default function GraphVisualizer({
               <div className="gx-insp-head">
                 <span
                   className="gx-type-badge"
-                  style={{ color: typeStyle(selectedNode.type).color, borderColor: `${typeStyle(selectedNode.type).color}55` }}
+                  style={{
+                    color: typeStyle(selectedNode.type).cssColor,
+                    borderColor: `color-mix(in srgb, ${typeStyle(selectedNode.type).cssColor} 40%, transparent)`,
+                  }}
                 >
-                  {typeStyle(selectedNode.type).icon} {typeStyle(selectedNode.type).label}
+                  {typeStyle(selectedNode.type).label}
                 </span>
                 <button type="button" className="gx-icon-btn" onClick={() => select(null)} aria-label="Close details">
                   ✕
@@ -1015,7 +1077,7 @@ export default function GraphVisualizer({
               <h3 className="gx-insp-title">{selectedNode.label}</h3>
               {graphById.get(selectedNode.graph_id) && (
                 <div className="gx-insp-doc">
-                  <span className="gx-swatch" style={{ background: graphById.get(selectedNode.graph_id)!.color }} />
+                  <span className="gx-swatch" style={{ background: 'var(--teal)' }} />
                   {graphById.get(selectedNode.graph_id)!.name}
                 </div>
               )}
@@ -1048,14 +1110,10 @@ export default function GraphVisualizer({
                         onClick={() => select(node.uid, true)}
                       >
                         <span className="gx-dir">{dir === 'out' ? '→' : dir === 'in' ? '←' : '≡'}</span>
-                        <span className="gx-swatch" style={{ background: typeStyle(node.type).color }} />
+                        <span className="gx-swatch" style={{ background: typeStyle(node.type).cssColor }} />
                         <span className="gx-rel-label">{node.label}</span>
                         {multiDoc && (
-                          <span
-                            className="gx-doc-dot"
-                            style={{ background: graphById.get(node.graph_id)?.color }}
-                            title={graphById.get(node.graph_id)?.name}
-                          />
+                          <span className="gx-doc-dot" style={{ background: 'var(--teal)' }} title={graphById.get(node.graph_id)?.name} />
                         )}
                       </button>
                     ))}

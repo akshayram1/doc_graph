@@ -1,0 +1,71 @@
+INFO:     Started server process [11868]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     127.0.0.1:63323 - "GET /api/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54466 - "GET /api/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54470 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54467 - "GET /api/chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54468 - "GET /api/graphs HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54471 - "POST /api/chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54472 - "GET /api/chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54477 - "GET /api/chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54478 - "PATCH /api/chats/8e3affedc020 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54479 - "GET /api/chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54480 - "DELETE /api/chats/8e3affedc020 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54489 - "GET /api/chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54291 - "GET /api/graphs HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54293 - "GET /api/chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54294 - "GET /openapi.json HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51951 - "GET /api/status HTTP/1.1" 200 OK
+[qdrant] ensure_collection failed ([Errno 11001] getaddrinfo failed); retry 1/2 in 0.37s
+[qdrant] workspace failed ([Errno 11001] getaddrinfo failed); retry 1/2 in 0.47s
+INFO:     127.0.0.1:51960 - "GET /api/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51963 - "GET /api/graphs HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51962 - "GET /api/chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51839 - "GET /api/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51841 - "GET /api/chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51842 - "GET /api/graphs HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57858 - "GET /api/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57859 - "GET /api/chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57860 - "GET /api/graphs HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59787 - "GET /api/chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59784 - "GET /api/graphs HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51740 - "GET /api/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51741 - "GET /api/chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51742 - "GET /api/graphs HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56823 - "GET /api/chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52907 - "GET /api/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52908 - "GET /api/graphs HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52909 - "GET /api/chats/eb2b0083fa56 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52910 - "GET /api/graph?graph_ids=a938b70c9276 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52920 - "GET /api/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52921 - "GET /api/chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52923 - "GET /api/graphs HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52924 - "GET /api/chats/eb2b0083fa56 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52930 - "GET /api/graph?graph_ids=a938b70c9276 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59801 - "GET /api/status HTTP/1.1" 200 OK
+[qdrant] ensure_collection failed ([Errno 11001] getaddrinfo failed); retry 1/2 in 0.37s
+[qdrant] workspace failed ([Errno 11001] getaddrinfo failed); retry 1/2 in 0.48s
+INFO:     127.0.0.1:59802 - "GET /api/chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59803 - "GET /api/graphs HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61976 - "GET /api/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64543 - "GET /api/chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64544 - "GET /api/graphs HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57044 - "GET /api/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57045 - "GET /api/chats/eb2b0083fa56 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56439 - "GET /api/graph?graph_ids=a938b70c9276 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49215 - "GET /api/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49216 - "GET /api/chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49217 - "GET /api/graphs HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55397 - "GET /api/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55398 - "GET /api/chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55399 - "GET /api/graphs HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54118 - "GET /api/status HTTP/1.1" 200 OK
+[qdrant] scroll_chats failed ([Errno 11001] getaddrinfo failed); retry 1/2 in 0.42s
+INFO:     127.0.0.1:54119 - "GET /api/chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54120 - "GET /api/graphs HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54762 - "GET /api/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54763 - "GET /api/chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54764 - "GET /api/graphs HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54767 - "GET /api/graph?graph_ids=a938b70c9276 HTTP/1.1" 200 OK

@@ -8,6 +8,7 @@ Nothing is stored in a file on the computer.
 """
 
 import threading
+import time
 from datetime import datetime, timezone
 from typing import Any
 from uuid import NAMESPACE_URL, uuid4, uuid5
@@ -50,22 +51,42 @@ def _workspace_name() -> str:
     return f"{get_settings().qdrant_collection}__workspace"
 
 
+_workspace_ready_at: float = 0.0
+_WORKSPACE_TTL = 120.0
+
+
+def reset_workspace_cache() -> None:
+    global _workspace_ready_at
+    _workspace_ready_at = 0.0
+
+
 def _ensure_workspace() -> str:
-    client = _client()
+    """Collect the chats collection once every two minutes, not on every chat call."""
+    global _workspace_ready_at
     name = _workspace_name()
-    if not client.collection_exists(collection_name=name):
-        client.create_collection(
-            collection_name=name,
-            vectors_config=models.VectorParams(size=1, distance=models.Distance.COSINE),
-        )
-    schema = client.get_collection(collection_name=name).payload_schema or {}
-    if "kind" not in schema:
-        client.create_payload_index(
-            collection_name=name,
-            field_name="kind",
-            field_schema=models.PayloadSchemaType.KEYWORD,
-            wait=True,
-        )
+    if time.time() - _workspace_ready_at < _WORKSPACE_TTL:
+        return name
+
+    from app.services.store import with_retries
+
+    def probe() -> None:
+        client = _client()
+        if not client.collection_exists(collection_name=name):
+            client.create_collection(
+                collection_name=name,
+                vectors_config=models.VectorParams(size=1, distance=models.Distance.COSINE),
+            )
+        schema = client.get_collection(collection_name=name).payload_schema or {}
+        if "kind" not in schema:
+            client.create_payload_index(
+                collection_name=name,
+                field_name="kind",
+                field_schema=models.PayloadSchemaType.KEYWORD,
+                wait=True,
+            )
+
+    with_retries(probe, label="workspace")
+    _workspace_ready_at = time.time()
     return name
 
 
@@ -161,18 +182,25 @@ def _summary(chat: dict[str, Any]) -> dict[str, Any]:
 
 
 def _upsert_chat(chat: dict[str, Any]) -> None:
+    global _chats_cache
+    from app.services.store import with_retries
+
+    _chats_cache = None
     name = _ensure_workspace()
     payload = {"kind": "chat", **chat}
-    _client().upsert(
-        collection_name=name,
-        points=[
-            models.PointStruct(
-                id=_chat_point_id(chat["id"]),
-                vector=[1.0],
-                payload=payload,
-            )
-        ],
-        wait=True,
+    with_retries(
+        lambda: _client().upsert(
+            collection_name=name,
+            points=[
+                models.PointStruct(
+                    id=_chat_point_id(chat["id"]),
+                    vector=[1.0],
+                    payload=payload,
+                )
+            ],
+            wait=True,
+        ),
+        label="upsert_chat",
     )
 
 
@@ -184,14 +212,19 @@ def _all_chats() -> list[dict[str, Any]]:
     chat_filter = models.Filter(
         must=[models.FieldCondition(key="kind", match=models.MatchValue(value="chat"))]
     )
+    from app.services.store import with_retries
+
     while True:
-        page, offset = client.scroll(
-            collection_name=name,
-            scroll_filter=chat_filter,
-            limit=64,
-            offset=offset,
-            with_payload=True,
-            with_vectors=False,
+        page, offset = with_retries(
+            lambda: client.scroll(
+                collection_name=name,
+                scroll_filter=chat_filter,
+                limit=64,
+                offset=offset,
+                with_payload=True,
+                with_vectors=False,
+            ),
+            label="scroll_chats",
         )
         records.extend(page)
         if offset is None:
@@ -206,12 +239,17 @@ def _all_chats() -> list[dict[str, Any]]:
 
 
 def _get_chat(chat_id: str) -> dict[str, Any] | None:
+    from app.services.store import with_retries
+
     name = _ensure_workspace()
-    found = _client().retrieve(
-        collection_name=name,
-        ids=[_chat_point_id(chat_id)],
-        with_payload=True,
-        with_vectors=False,
+    found = with_retries(
+        lambda: _client().retrieve(
+            collection_name=name,
+            ids=[_chat_point_id(chat_id)],
+            with_payload=True,
+            with_vectors=False,
+        ),
+        label="get_chat",
     )
     if not found:
         return None
@@ -222,10 +260,25 @@ def _get_chat(chat_id: str) -> dict[str, Any] | None:
     return payload
 
 
+_chats_cache: list[dict[str, Any]] | None = None
+
+
 def list_chats() -> list[dict[str, Any]]:
+    """Summaries newest first; a short Qdrant outage keeps the last good sidebar list."""
+    global _chats_cache
     with _lock:
-        chats = sorted(_all_chats(), key=lambda chat: chat.get("updated_at", ""), reverse=True)
-        return [_summary(chat) for chat in chats]
+        try:
+            chats = sorted(_all_chats(), key=lambda chat: chat.get("updated_at", ""), reverse=True)
+        except Exception as exc:
+            from app.services.store import is_transient_error
+
+            if _chats_cache is not None and is_transient_error(exc):
+                print(f"[qdrant] chat list unavailable ({exc}); serving the last good list", flush=True)
+                return _chats_cache
+            raise
+        summaries = [_summary(chat) for chat in chats]
+        _chats_cache = summaries
+        return summaries
 
 
 def get_chat(chat_id: str) -> dict[str, Any] | None:
@@ -272,12 +325,19 @@ def delete_chat(chat_id: str) -> bool:
     with _lock:
         if _get_chat(chat_id) is None:
             return False
+        from app.services.store import with_retries
+
         name = _ensure_workspace()
-        _client().delete(
-            collection_name=name,
-            points_selector=models.PointIdsList(points=[_chat_point_id(chat_id)]),
-            wait=True,
+        with_retries(
+            lambda: _client().delete(
+                collection_name=name,
+                points_selector=models.PointIdsList(points=[_chat_point_id(chat_id)]),
+                wait=True,
+            ),
+            label="delete_chat",
         )
+        global _chats_cache
+        _chats_cache = None
         return True
 
 

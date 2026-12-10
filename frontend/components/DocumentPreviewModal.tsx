@@ -136,7 +136,7 @@ export default function DocumentPreviewModal({ graph, onClose }: Props) {
         {/* Top Header */}
         <div className="doc-preview-header">
           <div className="doc-preview-header-left">
-            <span className="doc-preview-chip" style={{ borderColor: graph.color, color: graph.color }}>
+            <span className="doc-preview-chip">
               {fileExt}
             </span>
             <div className="doc-preview-titles">
@@ -387,8 +387,8 @@ export default function DocumentPreviewModal({ graph, onClose }: Props) {
                                 <span
                                   className="fallback-type-pill"
                                   style={{
-                                    color: typeStyle(node.type).color,
-                                    borderColor: `${typeStyle(node.type).color}40`,
+                                    color: typeStyle(node.type).cssColor,
+                                    borderColor: `color-mix(in srgb, ${typeStyle(node.type).cssColor} 40%, transparent)`,
                                   }}
                                 >
                                   {typeStyle(node.type).label}
@@ -436,7 +436,7 @@ export default function DocumentPreviewModal({ graph, onClose }: Props) {
                             className={`type-filter-btn ${selectedType === t ? 'is-active' : ''}`}
                             onClick={() => setSelectedType(t)}
                           >
-                            <span className="type-dot" style={{ background: style.color }} />
+                            <span className="type-dot" style={{ background: style.cssColor }} />
                             <span>{style.label}</span>
                             <span className="type-count">({count})</span>
                           </button>
@@ -457,9 +457,12 @@ export default function DocumentPreviewModal({ graph, onClose }: Props) {
                           <div className="entity-card-head">
                             <span
                               className="entity-type-badge"
-                              style={{ color: style.color, borderColor: `${style.color}55` }}
+                              style={{
+                                color: style.cssColor,
+                                borderColor: `color-mix(in srgb, ${style.cssColor} 40%, transparent)`,
+                              }}
                             >
-                              {style.icon} {style.label}
+                              {style.label}
                             </span>
                             <strong className="entity-card-label">{node.label}</strong>
                           </div>
@@ -476,7 +479,7 @@ export default function DocumentPreviewModal({ graph, onClose }: Props) {
                 <div className="doc-overview-view">
                   <div className="overview-stats-grid">
                     <div className="overview-stat-box">
-                      <span className="stat-box-num" style={{ color: graph.color }}>
+                      <span className="stat-box-num">
                         {data.node_count}
                       </span>
                       <span className="stat-box-lbl">Knowledge Entities</span>
@@ -524,7 +527,7 @@ export default function DocumentPreviewModal({ graph, onClose }: Props) {
                         const style = typeStyle(t);
                         return (
                           <div key={t} className="type-breakdown-row">
-                            <span className="type-swatch" style={{ background: style.color }} />
+                            <span className="type-swatch" style={{ background: style.cssColor }} />
                             <span className="type-name">{style.label}</span>
                             <span className="spacer" />
                             <strong>{count} entities</strong>
