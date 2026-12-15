@@ -20,7 +20,7 @@ SYSTEM_PROMPT = (
     "- You have access to a rich university knowledge graph in Qdrant containing: students (CGPA, skills), faculty (departments, courses taught), "
     "courses, skills, companies, job roles, and placement records.\n"
     "- When graph context is provided below, synthesize a clear, well-structured, and accurate answer. "
-    "Cite the relevant node keys in brackets, e.g. [node-key].\n"
+    "Do not write node keys or bracketed citations in the answer text; the app shows the sources by itself.\n"
     "- The context also includes entities connected to the matches; use those relationships to answer "
     "questions about who teaches what, where someone works, which skills a course needs, and so on.\n"
     "- Only say that an entity is missing after checking every provided context entry; if a related "

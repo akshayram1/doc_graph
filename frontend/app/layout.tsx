@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
-import { DM_Sans, Fraunces, JetBrains_Mono } from 'next/font/google';
+import { DM_Sans, JetBrains_Mono, Playfair_Display } from 'next/font/google';
+import ToastHost from '@/components/ToastHost';
 import './globals.css';
+import './studio.css';
 
 const dmSans = DM_Sans({
   subsets: ['latin'],
@@ -9,10 +11,10 @@ const dmSans = DM_Sans({
   display: 'swap'
 });
 
-const fraunces = Fraunces({
+const playfair = Playfair_Display({
   subsets: ['latin'],
-  weight: ['600', '700'],
-  variable: '--font-fraunces',
+  weight: ['500', '600', '700'],
+  variable: '--font-playfair',
   display: 'swap'
 });
 
@@ -32,7 +34,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html
       lang="en"
-      className={`${dmSans.variable} ${fraunces.variable} ${mono.variable}`}
+      className={`${dmSans.variable} ${playfair.variable} ${mono.variable}`}
       suppressHydrationWarning
     >
       <body>
@@ -42,19 +44,16 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               try {
                 var t = localStorage.getItem('finsk_theme_v1') || 'system';
                 var isDark = t === 'dark' || (t === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-                if (isDark) {
-                  document.documentElement.setAttribute('data-theme', 'dark');
-                } else {
-                  document.documentElement.setAttribute('data-theme', 'light');
-                }
+                document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
                 var c = localStorage.getItem('gm_sidebar_collapsed');
                 var isCol = c === '1';
-                document.documentElement.style.setProperty('--app-sidebar-w', isCol ? '64px' : '248px');
+                document.documentElement.style.setProperty('--app-sidebar-w', isCol ? '76px' : '248px');
               } catch (e) {}
             `,
           }}
         />
         {children}
+        <ToastHost />
       </body>
     </html>
   );

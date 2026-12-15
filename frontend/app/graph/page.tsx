@@ -70,7 +70,8 @@ function Explorer() {
         <GraphVisualizer
           graphs={graphs}
           graphIds={ids}
-          title={ids.length === 1 ? graphs.find((g) => g.id === ids[0])?.name ?? 'Graph' : `${ids.length} document graphs`}
+          focusUid={params.get('node')}
+          title={ids.length === 1 ? graphs.find((g) => g.id === ids[0])?.name ?? 'Graph' : `${ids.length} documents`}
         />
       </div>
 

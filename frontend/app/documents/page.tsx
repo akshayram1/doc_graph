@@ -17,7 +17,7 @@ import {
 import { timeAgo } from '@/lib/format';
 
 /** Left edge of each card cycles through the notebook palette. */
-const DOC_ACCENTS = ['var(--accent)', 'var(--accent-2)', 'var(--accent-3)', '#7A5C8E'];
+const DOC_ACCENTS = ['var(--accent)', 'var(--node-brown)', 'var(--node-sand)', 'var(--node-roseclay)'];
 
 export default function DocumentsPage() {
   const router = useRouter();

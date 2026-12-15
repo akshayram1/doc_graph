@@ -14,9 +14,14 @@
     "@types/react": "19.1.12",
     "@types/react-dom": "19.1.9",
     "d3-force": "3.0.0",
+    "framer-motion": "^15.0.3",
     "next": "15.5.3",
     "react": "19.1.1",
     "react-dom": "19.1.1",
     "typescript": "5.9.2"
+  },
+  "devDependencies": {
+    "eslint": "^8.57.1",
+    "eslint-config-next": "^15.5.3"
   }
 }

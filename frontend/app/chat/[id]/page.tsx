@@ -188,7 +188,7 @@ export default function ChatPage() {
                     onAskAbout={(node) =>
                       setDraft({ text: `Tell me about ${node.label}`, n: Date.now() })
                     }
-                    title={chat.graph_ids.length > 1 ? `${chat.graph_ids.length} graphs` : graphById.get(chat.graph_ids[0])?.name ?? 'Graph'}
+                    title={chat.graph_ids.length > 1 ? `${chat.graph_ids.length} documents` : graphById.get(chat.graph_ids[0])?.name ?? 'Graph'}
                   />
                 </div>
               </>

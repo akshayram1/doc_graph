@@ -18,6 +18,19 @@ import { relationLabel, resolveTypeColor, typeStyle } from '@/lib/nodeTypes';
 type SimNode = GraphNode & SimulationNodeDatum & { degree: number; r: number };
 type SimLink = SimulationLinkDatum<SimNode> & { type: string; cross: boolean; source: SimNode; target: SimNode };
 type Layout = 'network' | 'documents' | 'types';
+type SortBy =
+  | 'default'
+  | 'degree-desc'
+  | 'degree-asc'
+  | 'name-asc'
+  | 'name-desc'
+  | 'type'
+  | 'document'
+  | 'circle-name-asc'
+  | 'circle-degree-desc'
+  | 'rings-type'
+  | 'pyramid-degree'
+  | 'bands-type';
 type View = { k: number; x: number; y: number };
 
 export type GraphVisualizerProps = {
@@ -41,6 +54,166 @@ const LAYOUTS: { id: Layout; label: string }[] = [
   { id: 'documents', label: 'By document' },
   { id: 'types', label: 'By type' },
 ];
+
+const SORT_GROUPS: { label?: string; items: { id: SortBy; label: string }[] }[] = [
+  { items: [{ id: 'default', label: 'Default layout' }] },
+  {
+    label: 'Grid',
+    items: [
+      { id: 'degree-desc', label: 'Most connected' },
+      { id: 'degree-asc', label: 'Least connected' },
+      { id: 'name-asc', label: 'Name A–Z' },
+      { id: 'name-desc', label: 'Name Z–A' },
+      { id: 'type', label: 'Type' },
+      { id: 'document', label: 'Document' },
+    ],
+  },
+  {
+    label: 'Shapes',
+    items: [
+      { id: 'circle-name-asc', label: 'Circle · Name A–Z' },
+      { id: 'circle-degree-desc', label: 'Circle · Most connected' },
+      { id: 'rings-type', label: 'Rings · By type' },
+      { id: 'pyramid-degree', label: 'Hierarchy · Connections' },
+      { id: 'bands-type', label: 'Bands · By type' },
+    ],
+  },
+];
+
+function compareLabels(a: string, b: string) {
+  return a.localeCompare(b, undefined, { sensitivity: 'base' });
+}
+
+function groupConsecutiveByType(nodes: SimNode[]): SimNode[][] {
+  const groups: SimNode[][] = [];
+  let current: SimNode[] = [];
+  for (const node of nodes) {
+    if (current.length > 0 && current[0].type !== node.type) {
+      groups.push(current);
+      current = [];
+    }
+    current.push(node);
+  }
+  if (current.length > 0) groups.push(current);
+  return groups;
+}
+
+function sortNodeList(nodes: SimNode[], by: SortBy, docName: (id: string) => string): SimNode[] {
+  const arr = [...nodes];
+  const byLabel = (a: SimNode, b: SimNode) => compareLabels(a.label, b.label);
+  const typeCounts = new Map<string, number>();
+  for (const n of nodes) typeCounts.set(n.type, (typeCounts.get(n.type) ?? 0) + 1);
+  const byTypeCount = (a: SimNode, b: SimNode) =>
+    (typeCounts.get(b.type) ?? 0) - (typeCounts.get(a.type) ?? 0) ||
+    compareLabels(typeStyle(a.type).label, typeStyle(b.type).label);
+
+  switch (by) {
+    case 'degree-desc':
+    case 'circle-degree-desc':
+    case 'pyramid-degree':
+      arr.sort((a, b) => b.degree - a.degree || byLabel(a, b));
+      break;
+    case 'degree-asc':
+      arr.sort((a, b) => a.degree - b.degree || byLabel(a, b));
+      break;
+    case 'name-asc':
+    case 'circle-name-asc':
+      arr.sort(byLabel);
+      break;
+    case 'name-desc':
+      arr.sort((a, b) => byLabel(b, a));
+      break;
+    case 'type':
+      arr.sort(
+        (a, b) =>
+          compareLabels(typeStyle(a.type).label, typeStyle(b.type).label) ||
+          b.degree - a.degree ||
+          byLabel(a, b)
+      );
+      break;
+    case 'rings-type':
+    case 'bands-type':
+      arr.sort((a, b) => byTypeCount(a, b) || b.degree - a.degree || byLabel(a, b));
+      break;
+    case 'document':
+      arr.sort((a, b) => compareLabels(docName(a.graph_id), docName(b.graph_id)) || b.degree - a.degree || byLabel(a, b));
+      break;
+  }
+  return arr;
+}
+
+/** Places the sorted nodes in a grid, circle, rings or hierarchy. */
+function arrangeSorted(ordered: SimNode[], by: SortBy, aspect: number) {
+  const count = ordered.length;
+  if (count === 0) return;
+  const place = (node: SimNode, x: number, y: number) => {
+    node.x = x;
+    node.y = y;
+    node.vx = 0;
+    node.vy = 0;
+    node.fx = null;
+    node.fy = null;
+  };
+
+  if (by === 'circle-name-asc' || by === 'circle-degree-desc') {
+    const radius = Math.max(120, (count * 52) / (Math.PI * 2));
+    ordered.forEach((node, i) => {
+      const angle = (i / count) * Math.PI * 2 - Math.PI / 2;
+      place(node, Math.cos(angle) * radius, Math.sin(angle) * radius);
+    });
+    return;
+  }
+
+  if (by === 'rings-type') {
+    let radius = 0;
+    groupConsecutiveByType(ordered).forEach((group, gi) => {
+      const needed = Math.max(100, (group.length * 46) / (Math.PI * 2));
+      radius = gi === 0 ? needed : Math.max(radius + 110, needed);
+      group.forEach((node, i) => {
+        const angle = (i / group.length) * Math.PI * 2 - Math.PI / 2;
+        place(node, Math.cos(angle) * radius, Math.sin(angle) * radius);
+      });
+    });
+    return;
+  }
+
+  if (by === 'pyramid-degree') {
+    const rows = Math.max(1, Math.round((Math.sqrt(8 * count + 1) - 1) / 2));
+    const counts = Array.from({ length: rows }, (_, i) => i + 1);
+    let extra = count - counts.reduce((sum, c) => sum + c, 0);
+    for (let i = rows - 1; extra > 0; i = (i - 1 + rows) % rows, extra -= 1) counts[i] += 1;
+    const cellW = 118;
+    const cellH = 86;
+    let idx = 0;
+    counts.forEach((rowCount, ri) => {
+      const y = (ri - (rows - 1) / 2) * cellH;
+      for (let c = 0; c < rowCount && idx < count; c += 1, idx += 1) {
+        place(ordered[idx], (c - (rowCount - 1) / 2) * cellW, y);
+      }
+    });
+    return;
+  }
+
+  if (by === 'bands-type') {
+    const groups = groupConsecutiveByType(ordered);
+    const cellW = 112;
+    const cellH = 88;
+    groups.forEach((group, gi) => {
+      const y = (gi - (groups.length - 1) / 2) * cellH;
+      group.forEach((node, i) => place(node, (i - (group.length - 1) / 2) * cellW, y));
+    });
+    return;
+  }
+
+  // Default: grid in reading order.
+  const cols = Math.max(1, Math.ceil(Math.sqrt(count * aspect)));
+  const rows = Math.max(1, Math.ceil(count / cols));
+  const cellW = 128;
+  const cellH = 76;
+  ordered.forEach((node, idx) => {
+    place(node, (idx % cols - (cols - 1) / 2) * cellW, (Math.floor(idx / cols) - (rows - 1) / 2) * cellH);
+  });
+}
 
 const MIN_ZOOM = 0.15;
 const MAX_ZOOM = 5;
@@ -82,17 +255,22 @@ export default function GraphVisualizer({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [layout, setLayout] = useState<Layout>('network');
+  const [sortBy, setSortBy] = useState<SortBy>('default');
+  const [sortOpen, setSortOpen] = useState(false);
   const [hiddenTypes, setHiddenTypes] = useState<Set<string>>(new Set());
-  const [hiddenGraphs, setHiddenGraphs] = useState<Set<string>>(new Set());
+
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
-  const [legendOpen, setLegendOpen] = useState(true);
+
   const [showAllTypes, setShowAllTypes] = useState(false);
+  const [fitTypes, setFitTypes] = useState(6);
   const [tip, setTip] = useState<{ uid: string; x: number; y: number } | null>(null);
 
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  const sortRef = useRef<HTMLDivElement | null>(null);
+  const typesBarRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sizeRef = useRef({ w: 800, h: 600, dpr: 1 });
   const viewRef = useRef<View>({ k: 1, x: 400, y: 300 });
@@ -141,20 +319,11 @@ export default function GraphVisualizer({
     void load();
   }, [load, reloadKey]);
 
-  useEffect(() => {
-    setHiddenGraphs((prev) => {
-      const next = [...prev].filter((id) => graphIds.includes(id));
-      return next.length === prev.size ? prev : new Set(next);
-    });
-  }, [idsKey]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const stats = useMemo(() => {
     const typeCounts = new Map<string, number>();
-    const graphCounts = new Map<string, number>();
     const adjacency = new Map<string, Set<string>>();
     for (const node of data?.nodes ?? []) {
       typeCounts.set(node.type, (typeCounts.get(node.type) ?? 0) + 1);
-      graphCounts.set(node.graph_id, (graphCounts.get(node.graph_id) ?? 0) + 1);
       adjacency.set(node.uid, new Set());
     }
     for (const edge of data?.edges ?? []) {
@@ -162,18 +331,100 @@ export default function GraphVisualizer({
       adjacency.get(edge.target)?.add(edge.source);
     }
     const types = [...typeCounts.entries()].sort((a, b) => b[1] - a[1]);
-    const bridges = (data?.edges ?? []).filter((e) => e.cross).length;
-    return { typeCounts, graphCounts, adjacency, types, bridges };
+    return { typeCounts, adjacency, types };
   }, [data]);
 
   const visible = useMemo(() => {
     const nodes = (data?.nodes ?? []).filter(
-      (n) => !hiddenTypes.has(n.type) && !hiddenGraphs.has(n.graph_id)
+      (n) => !hiddenTypes.has(n.type)
     );
     const keep = new Set(nodes.map((n) => n.uid));
     const edges = (data?.edges ?? []).filter((e) => keep.has(e.source) && keep.has(e.target));
     return { nodes, edges, keep };
-  }, [data, hiddenTypes, hiddenGraphs]);
+  }, [data, hiddenTypes]);
+
+  // Show "more" only when the type buttons do not fit on one line.
+  useEffect(() => {
+    const bar = typesBarRef.current;
+    if (!bar) return;
+    const measure = () => {
+      const style = window.getComputedStyle(bar);
+      const gap = parseFloat(style.columnGap) || 6;
+      const available = bar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const count = stats.types.length;
+      if (count === 0 || available <= 0) return;
+      const probe = document.createElement('div');
+      probe.style.cssText = 'position:absolute;left:-9999px;top:0;display:flex;visibility:hidden;white-space:nowrap;gap:6px;';
+      bar.appendChild(probe);
+      const widths = stats.types.map(([type, n]) => {
+        const button = document.createElement('button');
+        button.className = 'gx-type';
+        const swatch = document.createElement('span');
+        swatch.className = 'gx-swatch';
+        button.appendChild(swatch);
+        button.appendChild(document.createTextNode(typeStyle(type).label));
+        const num = document.createElement('span');
+        num.className = 'gx-count';
+        num.textContent = String(n);
+        button.appendChild(num);
+        probe.appendChild(button);
+        return button.getBoundingClientRect().width;
+      });
+      const sum = (arr: number[]) => arr.reduce((a, b) => a + b, 0);
+      let extraWidth = 0;
+      if (hiddenTypes.size > 0) {
+        const reset = document.createElement('button');
+        reset.className = 'gx-type gx-reset';
+        reset.textContent = 'Show all';
+        probe.appendChild(reset);
+        extraWidth = reset.getBoundingClientRect().width + gap;
+      }
+      let next = count;
+      if (sum(widths) + gap * (count - 1) + extraWidth > available + 0.5) {
+        next = 1;
+        for (let m = count - 1; m >= 1; m -= 1) {
+          const more = document.createElement('button');
+          more.className = 'gx-more';
+          more.textContent = `+${count - m} more`;
+          probe.appendChild(more);
+          const moreWidth = more.getBoundingClientRect().width;
+          more.remove();
+          const used = sum(widths.slice(0, m)) + gap * m + moreWidth + extraWidth;
+          if (used <= available + 0.5) {
+            next = m;
+            break;
+          }
+        }
+      }
+      probe.remove();
+      setFitTypes(next);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [stats.types, hiddenTypes]);
+
+  // Close the sort menu on an outside click or Escape.
+  useEffect(() => {
+    if (!sortOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (!sortRef.current?.contains(e.target as Node)) setSortOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSortOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [sortOpen]);
 
   // ------------------------------------------------------------ simulation
 
@@ -200,9 +451,11 @@ export default function GraphVisualizer({
         maxY = Math.max(maxY, (n.y ?? 0) + n.r + 30);
       }
       const { w, h } = sizeRef.current;
-      const pad = 40;
+      // Extra side margin keeps node labels near the edges inside the canvas.
+      const padX = 112;
+      const padY = 46;
       const k = Math.min(
-        Math.max(Math.min((w - pad * 2) / (maxX - minX), (h - pad * 2) / (maxY - minY)), MIN_ZOOM),
+        Math.max(Math.min((w - padX * 2) / (maxX - minX), (h - padY * 2) / (maxY - minY)), MIN_ZOOM),
         1.8
       );
       const target = { k, x: w / 2 - ((minX + maxX) / 2) * k, y: h / 2 - ((minY + maxY) / 2) * k };
@@ -241,7 +494,7 @@ export default function GraphVisualizer({
       if (n.x != null && n.y != null) positionsRef.current.set(n.uid, { x: n.x, y: n.y });
     }
 
-    const visibleGraphIds = graphIds.filter((id) => !hiddenGraphs.has(id));
+    const visibleGraphIds = graphIds;
     const docCenters = ringPositions(visibleGraphIds, 120 + visibleGraphIds.length * 70);
     const typeCenters = ringPositions(
       stats.types.map(([t]) => t).filter((t) => !hiddenTypes.has(t)),
@@ -270,6 +523,20 @@ export default function GraphVisualizer({
       type: e.type,
       cross: e.cross,
     }));
+
+    // A node sort arranges the graph in a tidy reading-order grid instead of the force layout.
+    if (sortBy !== 'default') {
+      simRef.current?.stop();
+      simRef.current = null;
+      const ordered = sortNodeList(nodes, sortBy, (id) => graphById.get(id)?.name ?? id);
+      const aspect = Math.max(0.6, Math.min(2.2, sizeRef.current.w / Math.max(1, sizeRef.current.h)));
+      arrangeSorted(ordered, sortBy, aspect);
+      nodesRef.current = ordered;
+      linksRef.current = links;
+      fit(false);
+      requestDraw();
+      return;
+    }
 
     nodesRef.current = nodes;
     linksRef.current = links;
@@ -312,7 +579,7 @@ export default function GraphVisualizer({
     return () => {
       sim.stop();
     };
-  }, [visible, layout, idsKey, hiddenGraphs, hiddenTypes, stats, fit, requestDraw]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [visible, layout, sortBy, idsKey, hiddenTypes, stats, graphById, fit, requestDraw]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A new set of documents is a new picture: frame it again.
   useEffect(() => {
@@ -445,6 +712,7 @@ export default function GraphVisualizer({
     }
 
     // Edges. Relation labels only when they stay readable.
+    const sortedMode = sortBy !== 'default';
     const activeCount = focus ? (stats.adjacency.get(focus)?.size ?? 0) : 0;
     for (const link of links) {
       const s = link.source;
@@ -465,7 +733,8 @@ export default function GraphVisualizer({
       const cx = (x1 + x2) / 2 - uy * bend;
       const cy = (y1 + y2) / 2 + ux * bend;
 
-      ctx.globalAlpha = active ? 1 : lit ? (link.cross ? 0.75 : 0.6) : 0.08;
+      const quiet = sortedMode && !focus && !dimmingBy ? 0.14 : 1;
+      ctx.globalAlpha = (active ? 1 : lit ? (link.cross ? 0.75 : 0.6) : 0.08) * quiet;
       ctx.strokeStyle = active ? edgeActive : link.cross ? crossColor : edgeColor;
       ctx.lineWidth = (active ? 1.8 : 1) / Math.sqrt(k);
       if (link.cross) ctx.setLineDash([5 / k, 4 / k]);
@@ -570,6 +839,7 @@ export default function GraphVisualizer({
         !loose &&
         (strong ||
           (focusSet?.has(n.uid) ?? false) ||
+          (sortedMode && !dimmingBy) ||
           (!dimmingBy && (n.degree >= labelCut || (k > 1.5 && n.degree >= zoomCut))));
       if (showLabel && lit) labelQueue.push({ n, strong });
     }
@@ -604,7 +874,7 @@ export default function GraphVisualizer({
 
   useEffect(() => {
     requestDraw();
-  }, [hovered, selected, searchSet, highlightSet, layout, requestDraw]);
+  }, [hovered, selected, searchSet, highlightSet, layout, sortBy, requestDraw]);
 
   // Size the canvas to its box.
   useEffect(() => {
@@ -708,9 +978,16 @@ export default function GraphVisualizer({
     const node = nodesRef.current.find((n) => n.uid === drag.uid);
     if (!node) return;
     const p = toWorld(e.clientX, e.clientY);
-    node.fx = p.x;
-    node.fy = p.y;
-    simRef.current?.alphaTarget(0.25).restart();
+    if (simRef.current) {
+      node.fx = p.x;
+      node.fy = p.y;
+      simRef.current.alphaTarget(0.25).restart();
+    } else {
+      // Sorted grid: no force simulation, move the node directly.
+      node.x = p.x;
+      node.y = p.y;
+      requestDraw();
+    }
   };
 
   const onPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -779,7 +1056,6 @@ export default function GraphVisualizer({
 
   // ------------------------------------------------------------ render
 
-  const shownDocs = graphIds.map((id) => graphById.get(id)).filter(Boolean) as GraphInfo[];
   const empty = data && data.nodes.length === 0;
   const totalNodes = graphIds.reduce((sum, id) => sum + (graphById.get(id)?.node_count ?? 0), 0);
   const tipNode = tip ? (data?.nodes.find((n) => n.uid === tip.uid) ?? null) : null;
@@ -828,54 +1104,20 @@ export default function GraphVisualizer({
           </div>
         )}
 
-        {/* Top-left: title + documents legend */}
+        {/* Top-left: document info + graph counts */}
         <div className="gx-card gx-legend">
-          <button type="button" className="gx-legend-head" onClick={() => setLegendOpen((v) => !v)}>
-            <span className="gx-title">{title}</span>
+          <div className="gx-legend-head">
+            <span className="gx-title" title={title}>
+              {title}
+            </span>
             <span className="gx-meta">
-              {visible.nodes.length} nodes · {visible.edges.length} links
+              {visible.nodes.length} nodes · {visible.edges.length} edges
             </span>
-            <span className={`gx-chevron ${legendOpen ? 'open' : ''}`} aria-hidden>
-              ▾
-            </span>
-          </button>
-          {legendOpen && totalNodes > (data?.nodes.length ?? 0) && (
+          </div>
+          {data && totalNodes > data.nodes.length && (
             <p className="gx-cap-note">
-              Showing the {data?.nodes.length ?? 0} most connected nodes of {totalNodes}.
+              Showing the {data.nodes.length} most connected nodes of {totalNodes}.
             </p>
-          )}
-          {legendOpen && shownDocs.length > 0 && (
-            <ul className="gx-docs">
-              {shownDocs.map((doc) => {
-                const hidden = hiddenGraphs.has(doc.id);
-                return (
-                  <li key={doc.id}>
-                    <button
-                      type="button"
-                      className={`gx-doc ${hidden ? 'is-off' : ''}`}
-                      onClick={() =>
-                        setHiddenGraphs((prev) => {
-                          const next = new Set(prev);
-                          if (next.has(doc.id)) next.delete(doc.id);
-                          else next.add(doc.id);
-                          return next;
-                        })
-                      }
-                      title={hidden ? 'Show this document' : 'Hide this document'}
-                    >
-                      <span className="gx-swatch" style={{ background: 'var(--teal)' }} />
-                      <span className="gx-doc-name">{doc.name}</span>
-                      <span className="gx-count">{stats.graphCounts.get(doc.id) ?? 0}</span>
-                    </button>
-                  </li>
-                );
-              })}
-              {multiDoc && stats.bridges > 0 && (
-                <li className="gx-bridges">
-                  <span className="gx-dash" /> {stats.bridges} shared {stats.bridges === 1 ? 'entity' : 'entities'}
-                </li>
-              )}
-            </ul>
           )}
         </div>
 
@@ -919,16 +1161,61 @@ export default function GraphVisualizer({
               </div>
             )}
           </div>
+          <div className="gx-sort" ref={sortRef}>
+            <span className="gx-sort-label">Sort by</span>
+            <button
+              type="button"
+              className="gx-sort-btn"
+              aria-haspopup="listbox"
+              aria-expanded={sortOpen}
+              aria-label="Sort nodes"
+              onClick={() => setSortOpen((v) => !v)}
+            >
+              <span className="gx-sort-value">
+                {SORT_GROUPS.flatMap((g) => g.items).find((item) => item.id === sortBy)?.label ?? 'Default layout'}
+              </span>
+              <span className={`gx-sort-caret ${sortOpen ? 'open' : ''}`} aria-hidden>
+                ▾
+              </span>
+            </button>
+            {sortOpen && (
+              <div className="gx-sort-menu" role="listbox" aria-label="Sort nodes">
+                {SORT_GROUPS.map((group, gi) => (
+                  <div className="gx-sort-group" key={group.label ?? `group-${gi}`}>
+                    {group.label && <div className="gx-sort-group-label">{group.label}</div>}
+                    {group.items.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="option"
+                        aria-selected={sortBy === item.id}
+                        className={`gx-sort-option ${sortBy === item.id ? 'is-on' : ''}`}
+                        onClick={() => {
+                          userMovedRef.current = false;
+                          setSortOpen(false);
+                          setSortBy(item.id);
+                        }}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
           <div className="gx-segment" role="tablist" aria-label="Layout">
             {LAYOUTS.filter((l) => l.id !== 'documents' || multiDoc).map((l) => (
               <button
                 key={l.id}
                 type="button"
                 role="tab"
-                aria-selected={layout === l.id}
-                className={layout === l.id ? 'is-on' : ''}
+                aria-selected={layout === l.id && sortBy === 'default'}
+                className={layout === l.id && sortBy === 'default' ? 'is-on' : ''}
                 onClick={() => {
                   userMovedRef.current = false;
+                  setSortOpen(false);
+                  setSortBy('default');
                   setLayout(l.id);
                 }}
               >
@@ -957,27 +1244,26 @@ export default function GraphVisualizer({
 
         {/* Bottom-left: type filters */}
         {stats.types.length > 0 && (
-          <div className="gx-card gx-types">
-            {(showAllTypes ? stats.types : stats.types.slice(0, 6)).map(([type, count]) => {
+          <div className="gx-card gx-types" ref={typesBarRef}>
+            {(showAllTypes ? stats.types : stats.types.slice(0, fitTypes)).map(([type, count]) => {
               const style = typeStyle(type);
               const off = hiddenTypes.has(type);
+              const visibleTypes = stats.types.map(([t]) => t).filter((t) => !hiddenTypes.has(t));
+              const onlyThis = visibleTypes.length === 1 && visibleTypes[0] === type;
               return (
                 <button
                   key={type}
                   type="button"
                   className={`gx-type ${off ? 'is-off' : ''}`}
+                  aria-pressed={onlyThis}
                   onClick={() =>
                     setHiddenTypes((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(type)) next.delete(type);
-                      else next.add(type);
-                      return next;
+                      const shown = stats.types.map(([t]) => t).filter((t) => !prev.has(t));
+                      if (shown.length === 1 && shown[0] === type) return new Set();
+                      return new Set(stats.types.map(([t]) => t).filter((t) => t !== type));
                     })
                   }
-                  onDoubleClick={() =>
-                    setHiddenTypes(new Set(stats.types.map(([t]) => t).filter((t) => t !== type)))
-                  }
-                  title={`${off ? 'Show' : 'Hide'} ${style.label} nodes · double-click to show only these`}
+                  title={onlyThis ? `Show all types` : `Show only ${style.label} nodes`}
                 >
                   <span className="gx-swatch" style={{ background: style.cssColor }} />
                   {style.label}
@@ -985,14 +1271,14 @@ export default function GraphVisualizer({
                 </button>
               );
             })}
-            {stats.types.length > 6 && (
+            {fitTypes < stats.types.length && (
               <button
                 type="button"
                 className="gx-more"
                 onClick={() => setShowAllTypes((v) => !v)}
                 aria-expanded={showAllTypes}
               >
-                {showAllTypes ? 'Show fewer' : `+${stats.types.length - 6} more`}
+                {showAllTypes ? 'Show fewer' : `+${stats.types.length - fitTypes} more`}
               </button>
             )}
             {hiddenTypes.size > 0 && (

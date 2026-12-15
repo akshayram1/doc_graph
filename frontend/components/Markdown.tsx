@@ -2,8 +2,17 @@ import { Fragment, type ReactNode } from 'react';
 
 /** Renders the markdown the model uses: headings, lists, bold, italic, code, quotes, tables. */
 
+/** Citation keys like [hassan-ali] or [cs401, cs410] are hidden: sources show at the end of the answer. */
+function stripCitations(text: string): string {
+  return text
+    .replace(/【[^】]+】/g, '')
+    .replace(/\[[a-z0-9][a-z0-9_-]*(?:\s*,\s*[a-z0-9][a-z0-9_-]*)*\]/g, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/ +([.,;:!?])/g, '$1')
+    .trim();
+}
+
 function inline(text: string, keyBase: string): ReactNode[] {
-  text = text.replace(/【([^】]+)】/g, '[$1]');
   const out: ReactNode[] = [];
   const pattern = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*|_[^_\s][^_]*_)/g;
   let last = 0;
@@ -38,7 +47,7 @@ function tableCells(row: string): string[] {
 }
 
 export default function Markdown({ text }: { text: string }) {
-  const lines = text.replace(/\r/g, '').split('\n');
+  const lines = stripCitations(text.replace(/\r/g, '')).split('\n');
   const blocks: ReactNode[] = [];
   let list: { ordered: boolean; items: string[] } | null = null;
   let para: string[] = [];

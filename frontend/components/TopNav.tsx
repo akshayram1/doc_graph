@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import TaskDashboardPanel from '@/components/TaskDashboardPanel';
+import CommandPalette from '@/components/CommandPalette';
+import ThemeToggle from '@/components/ThemeToggle';
 import { NewChatDialog } from '@/components/Dialogs';
 import {
   getBackendStatus,
@@ -98,6 +100,7 @@ export default function TopNav() {
   const [graphs, setGraphs] = useState<GraphInfo[]>([]);
   const [isChatsExpanded, setIsChatsExpanded] = useState<boolean>(true);
   const [showNewChat, setShowNewChat] = useState<boolean>(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const { profile, tasks } = useProfileAndTasks();
 
   const toggleCollapse = useCallback(() => {
@@ -106,7 +109,7 @@ export default function TopNav() {
       globalSidebarCollapsed = next;
       try {
         localStorage.setItem('gm_sidebar_collapsed', next ? '1' : '0');
-        const w = next ? '64px' : '240px';
+        const w = next ? '76px' : '248px';
         document.documentElement.style.setProperty('--app-sidebar-w', w);
       } catch {}
       return next;
@@ -129,10 +132,22 @@ export default function TopNav() {
   useEffect(() => {
     // Refresh chats whenever user navigates or opens/deletes chats
     void loadChats();
+    setMobileOpen(false);
     if (pathname.startsWith('/chat/') || pathname === '/chats') {
       setIsChatsExpanded(true);
     }
   }, [pathname, loadChats]);
+
+  useEffect(() => {
+    const onDashboard = () => setShowDashboard(true);
+    const onNewChat = () => setShowNewChat(true);
+    window.addEventListener('gm:open-dashboard', onDashboard);
+    window.addEventListener('gm:new-chat', onNewChat);
+    return () => {
+      window.removeEventListener('gm:open-dashboard', onDashboard);
+      window.removeEventListener('gm:new-chat', onNewChat);
+    };
+  }, []);
 
   useEffect(() => {
     const handleUpdate = () => {
@@ -143,7 +158,7 @@ export default function TopNav() {
   }, [loadChats]);
 
   useEffect(() => {
-    const w = isCollapsed ? '64px' : '240px';
+    const w = isCollapsed ? '76px' : '248px';
     document.documentElement.style.setProperty('--app-sidebar-w', w);
   }, [isCollapsed]);
 
@@ -155,12 +170,42 @@ export default function TopNav() {
 
   return (
     <>
-      <aside className={`side-nav ${isCollapsed ? 'is-collapsed' : 'is-expanded'}`} aria-label="Application sidebar navigation">
+      <header className="mobile-topbar">
+        <button
+          type="button"
+          className="mobile-menu-btn"
+          onClick={() => setMobileOpen(true)}
+          aria-label="Open navigation menu"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+        </button>
+        <span className="mobile-brand">Graph Mentor</span>
+        <div className="mobile-topbar-actions">
+          <ThemeToggle />
+          <button
+            type="button"
+            className="side-nav-tool-btn"
+            onClick={() => window.dispatchEvent(new Event('gm:open-command'))}
+            aria-label="Open command palette"
+          >
+            <span className="side-nav-tool-icon" aria-hidden>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
+            </span>
+          </button>
+        </div>
+      </header>
+      {mobileOpen && <div className="side-nav-scrim" onClick={() => setMobileOpen(false)} aria-hidden />}
+      <aside className={`side-nav ${isCollapsed ? 'is-collapsed' : 'is-expanded'} ${mobileOpen ? 'is-mobile-open' : ''}`} aria-label="Application sidebar navigation">
         {/* Top Header: 2-color aesthetic logo + toggle icon */}
         <div className="side-nav-head">
           <div className="side-nav-brand" title="Graph Mentor">
             <span className="side-nav-logo-mark" aria-hidden>
-              {/* Teal star mark with a single orange dot */}
+              {/* Graph mark in terracotta tones */}
               <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
                 <g stroke="var(--teal)" strokeWidth="1.6" strokeLinecap="round" opacity="0.55">
                   <path d="M14 14 6 9M14 14l8-5M14 14 6 21M14 14l8 7" />
@@ -220,7 +265,7 @@ export default function TopNav() {
                         globalSidebarCollapsed = false;
                         try {
                           localStorage.setItem('gm_sidebar_collapsed', '0');
-                          document.documentElement.style.setProperty('--app-sidebar-w', '240px');
+                          document.documentElement.style.setProperty('--app-sidebar-w', '248px');
                         } catch {}
                         setIsChatsExpanded(true);
                       } else {
@@ -327,6 +372,24 @@ export default function TopNav() {
 
         {/* Bottom unified profile & dashboard button */}
         <div className="side-nav-footer">
+          <div className="side-nav-tools">
+            <ThemeToggle showLabel />
+            <button
+              type="button"
+              className="side-nav-tool-btn"
+              onClick={() => window.dispatchEvent(new Event('gm:open-command'))}
+              aria-label="Open command palette"
+              title="Search (Ctrl+K)"
+            >
+              <span className="side-nav-tool-icon" aria-hidden>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-3.5-3.5" />
+                </svg>
+              </span>
+              <span className="side-nav-tool-label">Search <kbd>Ctrl K</kbd></span>
+            </button>
+          </div>
           {/* API status dot */}
           <div
             className={`side-nav-status ${status ? 'ok' : status === null ? 'down' : ''}`}
@@ -366,6 +429,8 @@ export default function TopNav() {
           </button>
         </div>
       </aside>
+
+      <CommandPalette />
 
       {/* Unified Dashboard anchored on the LEFT side */}
       {showDashboard && (
