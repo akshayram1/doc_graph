@@ -225,7 +225,7 @@ a:hover {
   color: var(--ink);
 }
 
-.btn-outline:hover {
+.btn-outline:hover:not(:disabled) {
   background: var(--accent-soft);
   border-color: var(--accent);
   color: var(--accent);
@@ -1169,6 +1169,13 @@ select {
   background: var(--accent-soft);
   border-color: var(--accent);
   color: var(--accent);
+}
+
+[data-theme="dark"] .btn-outline:hover,
+[data-theme="dark"] .hero-btn-outline:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--ink);
 }
 
 .hero-points {
