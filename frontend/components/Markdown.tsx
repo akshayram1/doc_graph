@@ -3,6 +3,7 @@ import { Fragment, type ReactNode } from 'react';
 /** Renders the markdown the model uses: headings, lists, bold, italic, code, quotes, tables. */
 
 function inline(text: string, keyBase: string): ReactNode[] {
+  text = text.replace(/【([^】]+)】/g, '[$1]');
   const out: ReactNode[] = [];
   const pattern = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*|_[^_\s][^_]*_)/g;
   let last = 0;
