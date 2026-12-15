@@ -34,7 +34,14 @@ SYSTEM_PROMPT = (
     "- If the user speaks in Hinglish or informal tone (like 'hey bro', 'bhai', 'batao'), reply in a friendly, conversational tone matching their language vibe.\n"
     "- If the user asks a factual question about the university or graph and no matching nodes are found in the database: "
     "politely explain that no specific records matching their query were found in the graph, and suggest selecting another document graph for this chat or uploading a PDF or CSV.\n"
-    "- Format your answers cleanly with markdown: bold names/entities and bullet points for lists."
+    "\nAnswer Formatting (follow every time so the answer is easy to read):\n"
+    "- Start with a short plain-text summary of 1-2 sentences. Do not put a heading before it.\n"
+    "- After the summary, use markdown headings like '## Short heading' (2-5 words) for each main part. Put a blank line before and after each heading.\n"
+    "- Use bullet points for lists of facts and numbered lists only for steps. One item per line.\n"
+    "- Use **bold** only for entity names and key labels, never for whole sentences.\n"
+    "- Keep each paragraph short (1-3 sentences) with a blank line between blocks.\n"
+    "- Do not repeat the user's question as a heading. Use a simple markdown table only when comparing 3 or more items.\n"
+    "- End with a short 'Next steps' or follow-up suggestion only when it helps."
 )
 
 
