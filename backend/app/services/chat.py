@@ -1,5 +1,7 @@
 import asyncio
+import re
 from collections.abc import Sequence
+from datetime import datetime, timezone
 
 import httpx
 
@@ -13,6 +15,27 @@ from app.services.keypool import (
     retry_after_seconds,
 )
 from app.services.store import fetch_graph, retrieve_nodes
+
+_LATEST_RE = re.compile(
+    r"\b(latest|newest|most recent|last added|recently added|last uploaded|just added|newly added)\b",
+    re.IGNORECASE,
+)
+_SUMMARY_RE = re.compile(
+    r"\b(summar\w*|overview|tldr|tl;dr|what(?:'s| is) (?:this|the) (?:document|file|pdf|csv) about)\b",
+    re.IGNORECASE,
+)
+
+
+def _format_added(created_at: str) -> str:
+    if not created_at:
+        return "added date unknown"
+    try:
+        moment = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=timezone.utc)
+        return "added " + moment.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    except ValueError:
+        return f"added {created_at}"
 
 SYSTEM_PROMPT = (
     "You are Graph Mentor AI, an intelligent, friendly, and conversational assistant for the Graph Mentor Knowledge Graph platform.\n\n"
@@ -164,19 +187,74 @@ def shared_entities(graph_ids: Sequence[str], names: dict[str, str], limit: int)
     return "\n".join(lines[:40])
 
 
-def scope_note(graph_ids: Sequence[str] | None, names: dict[str, str]) -> str:
+def scope_note(
+    graph_ids: Sequence[str] | None,
+    names: dict[str, str],
+    dates: dict[str, str] | None = None,
+) -> str:
+    dates = dates or {}
     if graph_ids is None:
         return "The user is asking across every uploaded document."
     if not graph_ids:
         return "The user has not selected any document graph for this chat."
-    listed = ", ".join(f'"{names.get(gid, gid)}"' for gid in graph_ids)
+
+    def describe(gid: str) -> str:
+        added = dates.get(gid)
+        when = f" ({_format_added(added)})" if added is not None else ""
+        return f'"{names.get(gid, gid)}"{when}'
+
+    ordered = sorted(graph_ids, key=lambda gid: dates.get(gid, ""), reverse=True)
+    listed = "; ".join(describe(gid) for gid in ordered)
+    newest = ordered[0]
     if len(graph_ids) == 1:
         return f"The user is chatting with one document graph: {listed}. Answer only from it."
     return (
-        f"The user is chatting with {len(graph_ids)} document graphs at once: {listed}. "
+        f"The user is chatting with {len(graph_ids)} document graphs at once, newest first: {listed}. "
+        f"If the user asks for the latest, newest, or most recent document, use {describe(newest)}. "
         "Say which document each fact comes from, and point out where the documents agree, "
         "differ, or mention the same entity."
     )
+
+
+def overview_hits(graph_ids: Sequence[str], limit: int) -> list[SearchHit]:
+    """Broad sample of nodes for summary questions, balanced across documents."""
+    graph = fetch_graph(max(limit * 8, 160), graph_ids)
+    degree: dict[str, int] = {}
+    for edge in graph.edges:
+        if edge.cross:
+            continue
+        degree[edge.source] = degree.get(edge.source, 0) + 1
+        degree[edge.target] = degree.get(edge.target, 0) + 1
+    per_graph: dict[str, list] = {}
+    for node in graph.nodes:
+        per_graph.setdefault(node.graph_id, []).append(node)
+    for nodes in per_graph.values():
+        nodes.sort(key=lambda n: (-degree.get(n.uid, 0), n.label))
+    ordered_ids = [gid for gid in graph_ids if gid in per_graph]
+    picked: list = []
+    index = 0
+    while len(picked) < limit:
+        added = False
+        for gid in ordered_ids:
+            nodes = per_graph[gid]
+            if index < len(nodes) and len(picked) < limit:
+                picked.append(nodes[index])
+                added = True
+        if not added:
+            break
+        index += 1
+    return [
+        SearchHit(
+            uid=node.uid,
+            key=node.key,
+            graph_id=node.graph_id,
+            label=node.label,
+            type=node.type,
+            text=node.text or "",
+            score=0.0,
+        )
+        for node in picked
+    ]
 
 
 async def contextualize_query(message: str, history: Sequence[ChatMessage]) -> str:
@@ -234,13 +312,31 @@ async def answer_question(
     if not settings.api_keys:
         raise ChatNotConfigured("GROQ_API_KEY / GROQ_API_KEYS are not set")
 
+    all_graphs = registry.list_graphs()
+    names = {g["id"]: g["name"] for g in all_graphs}
+    dates = {g["id"]: g.get("created_at", "") for g in all_graphs}
+
+    # A question about the latest document only reads the newest selected document.
+    if graph_ids and len(graph_ids) > 1 and _LATEST_RE.search(message):
+        selected = set(graph_ids)
+        candidates = [g for g in all_graphs if g["id"] in selected]
+        if candidates:
+            newest = max(candidates, key=lambda g: g.get("created_at") or "")
+            graph_ids = [newest["id"]]
+
     # 1. Resolve search query using chat history context
     search_query = await contextualize_query(message, history)
 
     # 2. Search the knowledge graph: BM25 + exact names + one-hop neighbours
     hits = retrieve_nodes(search_query, max(limit, settings.retrieval_limit), graph_ids)
     valid_hits = [h for h in hits if h.score > 0.0]
-    names = {g["id"]: g["name"] for g in registry.list_graphs()}
+    wants_overview = _SUMMARY_RE.search(message) and (
+        not valid_hits or bool(re.search(r"\b(document|file|pdf|csv|paper|notes|upload)\b", message, re.IGNORECASE))
+    )
+    if wants_overview and graph_ids:
+        overview = overview_hits(graph_ids, max(limit, 24))
+        if overview:
+            valid_hits = overview
     context = build_context(valid_hits, names)
     if graph_ids and len(graph_ids) > 1:
         shared = shared_entities(graph_ids, names, settings.graph_node_limit)
@@ -249,7 +345,7 @@ async def answer_question(
 
     # 3. Assemble chat prompt with history
     messages_payload: list[dict[str, str]] = [
-        {"role": "system", "content": f"{SYSTEM_PROMPT}\n\nScope: {scope_note(graph_ids, names)}"}
+        {"role": "system", "content": f"{SYSTEM_PROMPT}\n\nScope: {scope_note(graph_ids, names, dates)}"}
     ]
 
     # Include recent conversation turns (up to 6)

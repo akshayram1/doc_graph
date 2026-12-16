@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Fragment, useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import TaskDashboardPanel from '@/components/TaskDashboardPanel';
 import CommandPalette from '@/components/CommandPalette';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -101,7 +101,35 @@ export default function TopNav() {
   const [isChatsExpanded, setIsChatsExpanded] = useState<boolean>(true);
   const [showNewChat, setShowNewChat] = useState<boolean>(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const sidebarRef = useRef<HTMLElement | null>(null);
   const { profile, tasks } = useProfileAndTasks();
+
+  useEffect(() => {
+    const el = sidebarRef.current;
+    if (!el) return;
+    const canScroll = (node: HTMLElement, deltaY: number) => {
+      if (node.scrollHeight <= node.clientHeight + 1) return false;
+      if (deltaY < 0) return node.scrollTop > 0;
+      if (deltaY > 0) return node.scrollTop + node.clientHeight < node.scrollHeight - 1;
+      return false;
+    };
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey) return;
+      let node = e.target as HTMLElement | null;
+      let handled = false;
+      while (node && node !== el) {
+        const overflowY = window.getComputedStyle(node).overflowY;
+        if ((overflowY === 'auto' || overflowY === 'scroll') && canScroll(node, e.deltaY)) {
+          handled = true;
+          break;
+        }
+        node = node.parentElement;
+      }
+      if (!handled) e.preventDefault();
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
 
   const toggleCollapse = useCallback(() => {
     setIsCollapsed((prev) => {
@@ -109,7 +137,7 @@ export default function TopNav() {
       globalSidebarCollapsed = next;
       try {
         localStorage.setItem('gm_sidebar_collapsed', next ? '1' : '0');
-        const w = next ? '76px' : '248px';
+        const w = next ? '64px' : '248px';
         document.documentElement.style.setProperty('--app-sidebar-w', w);
       } catch {}
       return next;
@@ -158,7 +186,7 @@ export default function TopNav() {
   }, [loadChats]);
 
   useEffect(() => {
-    const w = isCollapsed ? '76px' : '248px';
+    const w = isCollapsed ? '64px' : '248px';
     document.documentElement.style.setProperty('--app-sidebar-w', w);
   }, [isCollapsed]);
 
@@ -200,50 +228,67 @@ export default function TopNav() {
         </div>
       </header>
       {mobileOpen && <div className="side-nav-scrim" onClick={() => setMobileOpen(false)} aria-hidden />}
-      <aside className={`side-nav ${isCollapsed ? 'is-collapsed' : 'is-expanded'} ${mobileOpen ? 'is-mobile-open' : ''}`} aria-label="Application sidebar navigation">
+      <aside ref={sidebarRef} className={`side-nav ${isCollapsed ? 'is-collapsed' : 'is-expanded'} ${mobileOpen ? 'is-mobile-open' : ''}`} aria-label="Application sidebar navigation">
         {/* Top Header: 2-color aesthetic logo + toggle icon */}
         <div className="side-nav-head">
-          <div className="side-nav-brand" title="Graph Mentor">
-            <span className="side-nav-logo-mark" aria-hidden>
-              {/* Graph mark in terracotta tones */}
-              <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
-                <g stroke="var(--teal)" strokeWidth="1.6" strokeLinecap="round" opacity="0.55">
-                  <path d="M14 14 6 9M14 14l8-5M14 14 6 21M14 14l8 7" />
-                </g>
-                <circle cx="14" cy="14" r="4" fill="var(--teal-deep)" />
-                <circle cx="6" cy="9" r="2.6" fill="var(--teal)" />
-                <circle cx="22" cy="9" r="2.6" fill="var(--teal)" />
-                <circle cx="6" cy="21" r="2.6" fill="var(--teal)" />
-                <circle cx="22" cy="21" r="2.6" fill="var(--orange)" />
-              </svg>
-            </span>
-            <span className="side-nav-brand-title">Graph Mentor</span>
-          </div>
+          {isCollapsed ? (
+            <button
+              type="button"
+              className="side-nav-brand side-nav-brand-btn"
+              onClick={toggleCollapse}
+              aria-label="Expand navigation sidebar"
+              title="Expand sidebar"
+            >
+              <span className="side-nav-logo-mark" aria-hidden>
+                {/* Graph mark in terracotta tones */}
+                <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
+                  <g stroke="var(--teal)" strokeWidth="1.6" strokeLinecap="round" opacity="0.55">
+                    <path d="M14 14 6 9M14 14l8-5M14 14 6 21M14 14l8 7" />
+                  </g>
+                  <circle cx="14" cy="14" r="4" fill="var(--teal-deep)" />
+                  <circle cx="6" cy="9" r="2.6" fill="var(--teal)" />
+                  <circle cx="22" cy="9" r="2.6" fill="var(--teal)" />
+                  <circle cx="6" cy="21" r="2.6" fill="var(--teal)" />
+                  <circle cx="22" cy="21" r="2.6" fill="var(--orange)" />
+                </svg>
+              </span>
+              <span className="side-nav-brand-title">Graph Mentor</span>
+            </button>
+          ) : (
+            <>
+              <div className="side-nav-brand" title="Graph Mentor">
+                <span className="side-nav-logo-mark" aria-hidden>
+                  {/* Graph mark in terracotta tones */}
+                  <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
+                    <g stroke="var(--teal)" strokeWidth="1.6" strokeLinecap="round" opacity="0.55">
+                      <path d="M14 14 6 9M14 14l8-5M14 14 6 21M14 14l8 7" />
+                    </g>
+                    <circle cx="14" cy="14" r="4" fill="var(--teal-deep)" />
+                    <circle cx="6" cy="9" r="2.6" fill="var(--teal)" />
+                    <circle cx="22" cy="9" r="2.6" fill="var(--teal)" />
+                    <circle cx="6" cy="21" r="2.6" fill="var(--teal)" />
+                    <circle cx="22" cy="21" r="2.6" fill="var(--orange)" />
+                  </svg>
+                </span>
+                <span className="side-nav-brand-title">Graph Mentor</span>
+              </div>
 
-          {/* Sidebar collapse/expand toggle button (the action of minimizing/maximizing works strictly on this button) */}
-          <button
-            type="button"
-            className="side-nav-toggle-btn"
-            onClick={toggleCollapse}
-            aria-label={isCollapsed ? 'Expand navigation sidebar' : 'Minimize navigation sidebar'}
-            title={isCollapsed ? 'Expand sidebar' : 'Minimize sidebar'}
-          >
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              {isCollapsed ? (
-                <>
-                  <rect x="3" y="3" width="18" height="18" rx="2" />
-                  <path d="M9 3v18" />
-                  <path d="m14 9 3 3-3 3" />
-                </>
-              ) : (
-                <>
+              {/* Minimize button, shown only when the sidebar is expanded */}
+              <button
+                type="button"
+                className="side-nav-toggle-btn"
+                onClick={toggleCollapse}
+                aria-label="Minimize navigation sidebar"
+                title="Minimize sidebar"
+              >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="3" y="3" width="18" height="18" rx="2" />
                   <path d="M9 3v18" />
                   <path d="m16 15-3-3 3-3" />
-                </>
-              )}
-            </svg>
-          </button>
+                </svg>
+              </button>
+            </>
+          )}
         </div>
 
         {/* Navigation list with animated icons & tooltips */}

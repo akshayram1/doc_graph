@@ -47,7 +47,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
                 var c = localStorage.getItem('gm_sidebar_collapsed');
                 var isCol = c === '1';
-                document.documentElement.style.setProperty('--app-sidebar-w', isCol ? '76px' : '248px');
+                document.documentElement.style.setProperty('--app-sidebar-w', isCol ? '64px' : '248px');
               } catch (e) {}
             `,
           }}

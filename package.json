@@ -1,7 +1,7 @@
 {
-  "name": "finsk",
+  "name": "Graph Mentor",
   "version": "1.0.0",
-  "description": "Finsk - University Knowledge Graph and Placement System",
+  "description": "Graph Mentor - University Knowledge Graph and Placement System",
   "private": true,
   "scripts": {
     "dev": "node scripts/dev.js",

@@ -327,8 +327,12 @@ select {
 }
 
 .side-nav.is-collapsed {
-  padding-left: 10px;
-  padding-right: 10px;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.side-nav.is-collapsed .side-nav-profile-btn {
+  padding: 4px;
 }
 
 .side-nav-head {
@@ -341,6 +345,19 @@ select {
   font-size: 19px;
   font-weight: 600;
   letter-spacing: -0.02em;
+}
+
+.side-nav-brand-btn {
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  padding: 0;
+}
+
+.side-nav.is-collapsed .side-nav-head {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
 }
 
 .side-nav-logo-mark svg {
@@ -364,6 +381,7 @@ select {
 
 .side-nav-links {
   gap: 4px;
+  overflow-x: hidden;
 }
 
 .side-nav-section {
@@ -388,7 +406,6 @@ select {
 .side-nav-item:hover {
   background: var(--paper-deep);
   color: var(--ink);
-  transform: translateX(3px);
 }
 
 .side-nav-item.is-active {
@@ -400,7 +417,6 @@ select {
 .side-nav-item.is-active:hover {
   background: var(--accent-soft);
   color: var(--accent);
-  transform: translateX(3px);
 }
 
 .side-nav-item.is-active::before {
@@ -930,6 +946,7 @@ select {
 /* graph explorer chrome */
 
 .explorer-top {
+  margin-left: 0;
   padding: 12px 22px;
 }
 
@@ -1010,9 +1027,19 @@ select {
 }
 
 .gx-tip {
-  background: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 12px;
-  color: var(--paper);
+  box-shadow: var(--shadow-lift);
+  color: var(--ink);
+}
+
+.gx-tip-title {
+  color: var(--ink);
+}
+
+.gx-tip-count {
+  color: var(--ink-soft);
 }
 
 .doc-toggle-trigger {

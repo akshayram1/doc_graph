@@ -1,11 +1,11 @@
-# Finsk
+# Graph Mentor
 
-Finsk is a university knowledge graph and skill-based placement system with a FastAPI backend and a Next.js frontend.
+Graph Mentor is a university knowledge graph and skill-based placement system with a FastAPI backend and a Next.js frontend.
 
 ## Project Structure
 
 ```text
-Finsk/
+Graph Mentor/
 ├── .env              # single env file for backend and frontend
 ├── Makefile          # Mac/Linux: make install / make run
 ├── install.bat       # Windows: install dependencies

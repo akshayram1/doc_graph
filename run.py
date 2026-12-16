@@ -38,7 +38,7 @@ frontend_proc = subprocess.Popen(
     shell=True
 )
 
-print("\n🚀 Finsk Backend and Frontend are running!")
+print("\n🚀Graph Mentor Backend and Frontend are running!")
 print("📍 Backend:  http://127.0.0.1:8000")
 print("📍 Frontend: http://localhost:3000")
 print("Press Ctrl+C to terminate both servers.\n")

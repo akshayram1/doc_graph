@@ -667,8 +667,8 @@ export default function GraphVisualizer({
 
     ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * tx, dpr * ty);
 
-    const candidate = hovered ?? selected;
-    const focus = candidate && stats.adjacency.has(candidate) ? candidate : null;
+    // Focus and dim only around the clicked node, not the hovered node.
+    const focus = selected && stats.adjacency.has(selected) ? selected : null;
     const focusSet = focus ? new Set([focus, ...(stats.adjacency.get(focus) ?? [])]) : null;
     const dimmingBy: Set<string> | null =
       focusSet ?? (searchSet.size > 0 ? searchSet : highlightSet.size > 0 ? highlightSet : null);
@@ -761,8 +761,7 @@ export default function GraphVisualizer({
         ctx.fill();
       }
 
-      const labelled =
-        active && (activeCount <= 5 || (hovered != null && selected != null && hovered !== selected && (s.uid === hovered || t.uid === hovered)));
+      const labelled = active && activeCount <= 5;
       if (labelled) {
         const mx = 0.25 * x1 + 0.5 * cx + 0.25 * x2;
         const my = 0.25 * y1 + 0.5 * cy + 0.25 * y2;

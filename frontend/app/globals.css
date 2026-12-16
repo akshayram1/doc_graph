@@ -640,7 +640,12 @@ hr {
   gap: 3px;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding-bottom: 4px;
+}
+
+.side-nav {
+  overscroll-behavior: contain;
 }
 
 .side-nav-section {
