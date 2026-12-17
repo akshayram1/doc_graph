@@ -51,9 +51,9 @@ function findPython() {
 const pythonExecutable = findPython();
 const npmExecutable = isWindows ? 'npm.cmd' : 'npm';
 
-console.log(`${colors.bright}${colors.cyan}====================================================${colors.reset}`);
-console.log(`${colors.bright}${colors.green}   🚀 FINSK FULL-STACK SYSTEM IS STARTING UP...${colors.reset}`);
-console.log(`${colors.bright}${colors.cyan}====================================================${colors.reset}`);
+console.log(`${colors.bright}${colors.cyan}========================================================${colors.reset}`);
+console.log(`${colors.bright}${colors.green}   🚀 Graph Mentor FULL-STACK SYSTEM IS STARTING UP...${colors.reset}`);
+console.log(`${colors.bright}${colors.cyan}========================================================${colors.reset}`);
 console.log(`${colors.gray}Python executable:${colors.reset} ${pythonExecutable}`);
 console.log(`${colors.gray}Backend Path:     ${colors.reset} ${backendDir}`);
 console.log(`${colors.gray}Frontend Path:    ${colors.reset} ${frontendDir}`);
