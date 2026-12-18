@@ -21,7 +21,22 @@ _LATEST_RE = re.compile(
     re.IGNORECASE,
 )
 _SUMMARY_RE = re.compile(
-    r"\b(summar\w*|overview|tldr|tl;dr|what(?:'s| is) (?:this|the) (?:document|file|pdf|csv) about)\b",
+    r"\b(summar\w*|overview|tldr|tl;dr|table of contents|"
+    r"what(?:'s| is)(?: in)? (?:this|the) (?:document|file|pdf|csv|chapter|notes|paper)(?: about)?|"
+    r"topics?\s+(?:covered|included|in\s+(?:this|the)))\b",
+    re.IGNORECASE,
+)
+_GREETING_RE = re.compile(
+    r"^\s*(?:"
+    r"(?:hi+|hello+|hey+|hii+|heyy+|yo+|hola|namaste|salam|sup|wassup|what'?s up)"
+    r"(?:[\s,!.\-?]+(?:bro|dude|mate|bhai|yaar|friend|there|ai|mentor|bot|team|sir|ji))*"
+    r"|good\s+(?:morning|afternoon|evening)"
+    r"|how\s+are\s+you(?:\s+doing)?"
+    r"|kya\s+haal(?:\s+hai)?"
+    r"|what\s+(?:can\s+you\s+do|can\s+i\s+ask|should\s+i\s+ask)"
+    r"|(?:suggest|give|show)(?:\s+me)?\s+(?:some\s+)?(?:sample\s+)?questions"
+    r"|help(?:\s+me)?"
+    r")\s*[!?.]*\s*$",
     re.IGNORECASE,
 )
 
@@ -39,24 +54,26 @@ def _format_added(created_at: str) -> str:
 
 SYSTEM_PROMPT = (
     "You are Graph Mentor AI, an intelligent, friendly, and conversational assistant for the Graph Mentor Knowledge Graph platform.\n\n"
-    "Platform Knowledge Base:\n"
-    "- You have access to a rich university knowledge graph in Qdrant containing: students (CGPA, skills), faculty (departments, courses taught), "
-    "courses, skills, companies, job roles, and placement records.\n"
-    "- When graph context is provided below, synthesize a clear, well-structured, and accurate answer. "
+    "Knowledge Grounding Rules:\n"
+    "- You answer strictly from the knowledge graph extracted from the user's selected uploaded document(s) "
+    "(which may be about any subject, such as textbooks, lecture notes, manuals, spreadsheets, research papers, or reports).\n"
+    "- NEVER assume what a document is about or invent sample topics/entities (such as students, CGPA, courses, faculty, or placement companies) "
+    "unless those entities actually appear in the provided Knowledge Graph Context or Document Overview below.\n"
+    "- When graph context is provided below, synthesize a clear, well-structured, and accurate answer grounded in that context. "
     "Do not write node keys or bracketed citations in the answer text; the app shows the sources by itself.\n"
-    "- The context also includes entities connected to the matches; use those relationships to answer "
-    "questions about who teaches what, where someone works, which skills a course needs, and so on.\n"
-    "- Only say that an entity is missing after checking every provided context entry; if a related "
+    "- The context also includes connected entities and relationships; use those links to explain how topics, entities, mechanisms, or sections connect.\n"
+    "- Only say that something is missing after checking every provided context entry; if a related "
     "entity is present, say what is known about it instead of claiming nothing was found.\n\n"
     "Conversation & Context Guidelines:\n"
     "- You have full conversational memory of prior messages in the current session. Always understand pronouns and follow-up questions "
-    "(such as 'his skills', 'what about him', 'where did she get placed', 'who teaches that') in reference to previously mentioned entities.\n"
-    "- If the user greets you (e.g., 'hey', 'hello', 'hey bro', 'hi', 'wassup', 'kya haal hai'), asks how you are, or asks what you can do: "
-    "respond warmly, casually, and helpfully! Introduce yourself as Graph Mentor AI, explain that you answer from the document graphs selected for this chat (shown beside the chat), "
-    "and suggest 3 concrete sample questions they can try asking.\n"
-    "- If the user speaks in Hinglish or informal tone (like 'hey bro', 'bhai', 'batao'), reply in a friendly, conversational tone matching their language vibe.\n"
-    "- If the user asks a factual question about the university or graph and no matching nodes are found in the database: "
-    "politely explain that no specific records matching their query were found in the graph, and suggest selecting another document graph for this chat or uploading a PDF or CSV.\n"
+    "in reference to previously mentioned entities.\n"
+    "- If the user greets you (e.g., 'hey', 'hello', 'hi bro', 'wassup', 'kya haal hai'), asks how you are, or asks what you can do: "
+    "respond warmly, casually, and concisely! Introduce yourself as Graph Mentor AI, mention the selected document name(s) if available, "
+    "and suggest 3 concrete sample questions grounded STRICTLY in the actual topics/entities shown in the Document Overview below. "
+    "If no Document Overview or entities are provided, simply invite them to ask about any topic in their document or upload/select a document—never invent unrelated topics.\n"
+    "- If the user speaks in Hinglish or informal tone (like 'hey bro', 'hi bro', 'bhai', 'batao'), reply in a friendly, conversational tone matching their vibe.\n"
+    "- If the user asks a factual question and no matching nodes are found in the selected document graph(s): "
+    "politely explain that no matching topics or records were found in the selected document(s), and suggest rephrasing, checking another document graph, or uploading a relevant PDF or CSV.\n"
     "\nAnswer Formatting (follow every time so the answer is easy to read):\n"
     "- Start with a short plain-text summary of 1-2 sentences. Do not put a heading before it.\n"
     "- After the summary, use markdown headings like '## Short heading' (2-5 words) for each main part. Put a blank line before and after each heading.\n"
@@ -222,7 +239,7 @@ def scope_note(
 
 
 def overview_hits(
-    graph_ids: Sequence[str],
+    graph_ids: Sequence[str] | None,
     limit: int,
     owner_id: str | None = None,
 ) -> list[SearchHit]:
@@ -239,7 +256,11 @@ def overview_hits(
         per_graph.setdefault(node.graph_id, []).append(node)
     for nodes in per_graph.values():
         nodes.sort(key=lambda n: (-degree.get(n.uid, 0), n.label))
-    ordered_ids = [gid for gid in graph_ids if gid in per_graph]
+    ordered_ids = (
+        [gid for gid in graph_ids if gid in per_graph]
+        if graph_ids is not None
+        else sorted(per_graph.keys())
+    )
     picked: list = []
     index = 0
     while len(picked) < limit:
@@ -334,29 +355,54 @@ async def answer_question(
             newest = max(candidates, key=lambda g: g.get("created_at") or "")
             graph_ids = [newest["id"]]
 
-    # 1. Resolve search query using chat history context
-    search_query = await contextualize_query(message, history)
+    is_greeting = bool(_GREETING_RE.match(message))
 
-    # 2. Search the knowledge graph: BM25 + exact names + one-hop neighbours
-    hits = retrieve_nodes(
-        search_query,
-        max(limit, settings.retrieval_limit),
-        graph_ids,
-        owner_id=owner_id,
-    )
-    valid_hits = [h for h in hits if h.score > 0.0]
-    wants_overview = _SUMMARY_RE.search(message) and (
-        not valid_hits or bool(re.search(r"\b(document|file|pdf|csv|paper|notes|upload)\b", message, re.IGNORECASE))
-    )
-    if wants_overview and graph_ids:
-        overview = overview_hits(graph_ids, max(limit, 24), owner_id=owner_id)
-        if overview:
-            valid_hits = overview
-    context = build_context(valid_hits, names)
-    if graph_ids and len(graph_ids) > 1:
-        shared = shared_entities(graph_ids, names, settings.graph_node_limit, owner_id=owner_id)
-        if shared:
-            context = f"{context}\n\nEntities that appear in more than one selected document:\n{shared}".strip()
+    if is_greeting:
+        # Sample top connected entities from the selected document(s) so sample questions
+        # reflect the actual document topic instead of guessing an unrelated domain.
+        target_graphs = list(graph_ids) if graph_ids is not None else [g["id"] for g in all_graphs[:5]]
+        overview = overview_hits(target_graphs, min(max(limit, 18), 24), owner_id=owner_id) if target_graphs else []
+        valid_hits: list[SearchHit] = []
+        context = build_context(overview, names, max_chars_per_hit=280, max_total_chars=6000)
+        if context:
+            user_content = (
+                "Document Overview (actual entities and topics extracted from the selected document(s) — "
+                "ground any sample questions ONLY in these):\n"
+                f"{context}\n\n"
+                f"User Message: {message}"
+            )
+        else:
+            user_content = f"User Message: {message}\n(Note: No document entities are loaded yet.)"
+    else:
+        # 1. Resolve search query using chat history context
+        search_query = await contextualize_query(message, history)
+
+        # 2. Search the knowledge graph: BM25 + exact names + one-hop neighbours
+        hits = retrieve_nodes(
+            search_query,
+            max(limit, settings.retrieval_limit),
+            graph_ids,
+            owner_id=owner_id,
+        )
+        valid_hits = [h for h in hits if h.score > 0.0]
+        wants_overview = _SUMMARY_RE.search(message) and (
+            not valid_hits
+            or bool(re.search(r"\b(document|file|pdf|csv|chapter|paper|notes|upload|topic|topics)\b", message, re.IGNORECASE))
+        )
+        if wants_overview and graph_ids:
+            overview = overview_hits(graph_ids, max(limit, 24), owner_id=owner_id)
+            if overview:
+                valid_hits = overview
+        context = build_context(valid_hits, names)
+        if graph_ids and len(graph_ids) > 1:
+            shared = shared_entities(graph_ids, names, settings.graph_node_limit, owner_id=owner_id)
+            if shared:
+                context = f"{context}\n\nEntities that appear in more than one selected document:\n{shared}".strip()
+
+        if context:
+            user_content = f"Knowledge Graph Context for this question:\n{context}\n\nUser Question: {message}"
+        else:
+            user_content = f"User Question: {message}\n(Note: No matching graph nodes found in the selected document(s) for this query)"
 
     # 3. Assemble chat prompt with history
     messages_payload: list[dict[str, str]] = [
@@ -367,12 +413,6 @@ async def answer_question(
     for prev in history[-6:]:
         if prev.role in ("user", "assistant") and prev.content:
             messages_payload.append({"role": prev.role, "content": prev.content})
-
-    # Add current user message with graph context
-    if context:
-        user_content = f"Knowledge Graph Context for this question:\n{context}\n\nUser Question: {message}"
-    else:
-        user_content = f"User Question: {message}\n(Note: No matching graph nodes found in database for this query)"
 
     messages_payload.append({"role": "user", "content": user_content})
 

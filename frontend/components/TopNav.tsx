@@ -1,22 +1,24 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import TaskDashboardPanel from '@/components/TaskDashboardPanel';
 import CommandPalette from '@/components/CommandPalette';
 import ThemeToggle from '@/components/ThemeToggle';
 import { useAuth } from '@/components/AuthProvider';
-import { NewChatDialog } from '@/components/Dialogs';
+import { ConfirmDialog, NewChatDialog } from '@/components/Dialogs';
 import {
+  deleteChat,
   getBackendStatus,
   listChats,
   listGraphs,
+  updateChat,
   type BackendStatus,
   type ChatSummary,
   type GraphInfo,
 } from '@/lib/api';
-import { useProfileAndTasks } from '@/lib/useProfileAndTasks';
+import { resolveUserProfile, useProfileAndTasks } from '@/lib/useProfileAndTasks';
 
 interface NavLinkItem {
   href: string;
@@ -86,8 +88,277 @@ function getStoredSidebarState(): boolean {
   return false;
 }
 
+function sortChatList(list: ChatSummary[]): ChatSummary[] {
+  return [...list].sort((a, b) => {
+    const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+    if (pinDiff !== 0) return pinDiff;
+    return (b.updated_at || '').localeCompare(a.updated_at || '');
+  });
+}
+
+function SidebarChatItem({
+  chat,
+  isCurrent,
+  isRenaming,
+  onStartRename,
+  onCommitRename,
+  onCancelRename,
+  onTogglePin,
+  onRequestDelete,
+}: {
+  chat: ChatSummary;
+  isCurrent: boolean;
+  isRenaming: boolean;
+  onStartRename: () => void;
+  onCommitRename: (nextTitle: string) => Promise<void>;
+  onCancelRename: () => void;
+  onTogglePin: () => Promise<void>;
+  onRequestDelete: () => void;
+}) {
+  const anchorRef = useRef<HTMLSpanElement | null>(null);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+  const renameInputRef = useRef<HTMLInputElement | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [draftTitle, setDraftTitle] = useState(chat.title || 'Untitled chat');
+
+  const menuId = `chat-menu-${chat.id}`;
+  const label = chat.title || 'Untitled chat';
+
+  useEffect(() => {
+    if (isRenaming) {
+      setDraftTitle(chat.title || '');
+      requestAnimationFrame(() => {
+        renameInputRef.current?.focus();
+        renameInputRef.current?.select();
+      });
+    }
+  }, [isRenaming, chat.title]);
+
+  useEffect(() => {
+    const popover = popoverRef.current;
+    if (!popover) return;
+
+    const onBeforeToggle = (event: Event) => {
+      const toggleEvt = event as ToggleEvent;
+      const opening = toggleEvt.newState === 'open';
+      setMenuOpen(opening);
+      if (opening) {
+        const source = (toggleEvt as ToggleEvent & { source?: Element | null }).source;
+        if (source?.tagName) {
+          popover.setAttribute('source', source.tagName.toLowerCase());
+        } else {
+          popover.removeAttribute('source');
+        }
+        requestAnimationFrame(() => {
+          const firstBtn = popover.querySelector<HTMLButtonElement>('button:not(:disabled)');
+          firstBtn?.focus();
+        });
+      }
+    };
+
+    popover.addEventListener('beforetoggle', onBeforeToggle);
+    return () => popover.removeEventListener('beforetoggle', onBeforeToggle);
+  }, []);
+
+  const hidePopover = () => {
+    const popover = popoverRef.current as (HTMLDivElement & { hidePopover?: () => void }) | null;
+    try {
+      if (popover?.matches(':popover-open')) {
+        popover.hidePopover?.();
+      }
+    } catch {}
+  };
+
+  const openPopoverAt = (x: number, y: number, sourceEl: HTMLElement | null) => {
+    const popover = popoverRef.current as
+      | (HTMLDivElement & { showPopover?: (opts?: { source?: Element }) => void })
+      | null;
+    const anchor = anchorRef.current;
+    if (!popover || !anchor) return;
+
+    const clampedX = Math.max(8, Math.min(x, window.innerWidth - 180));
+    const clampedY = Math.max(8, Math.min(y, window.innerHeight - 150));
+
+    if (typeof CSS !== 'undefined' && CSS.supports('anchor-name: --a')) {
+      anchor.style.left = `${clampedX}px`;
+      anchor.style.top = `${clampedY}px`;
+      popover.style.removeProperty('left');
+      popover.style.removeProperty('top');
+      popover.style.removeProperty('right');
+    } else {
+      popover.style.removeProperty('right');
+      popover.style.left = `${clampedX}px`;
+      popover.style.top = `${clampedY}px`;
+    }
+
+    try {
+      popover.showPopover?.({ source: sourceEl ?? anchor });
+    } catch {
+      popover.showPopover?.();
+    }
+  };
+
+  const handleContextMenu = (e: React.MouseEvent) => {
+    if (isRenaming) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const anchor = anchorRef.current;
+    if (e.clientX === 0 && e.clientY === 0 && buttonRef.current) {
+      const rect = buttonRef.current.getBoundingClientRect();
+      openPopoverAt(rect.right, rect.bottom + 4, buttonRef.current);
+      return;
+    }
+    openPopoverAt(e.clientX, e.clientY, anchor);
+  };
+
+  const handleMenuButtonClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (menuOpen) {
+      hidePopover();
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    openPopoverAt(rect.right - 8, rect.bottom + 4, e.currentTarget);
+  };
+
+  return (
+    <div className={`side-nav-chat-item ${isCurrent ? 'is-active' : ''}`} onContextMenu={handleContextMenu}>
+      <span ref={anchorRef} className="gm-ctx-anchor" aria-hidden="true" />
+
+      {isRenaming ? (
+        <form
+          className="side-nav-chat-rename-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void onCommitRename(draftTitle);
+          }}
+        >
+          <input
+            ref={renameInputRef}
+            type="text"
+            className="side-nav-chat-rename-input"
+            value={draftTitle}
+            onChange={(e) => setDraftTitle(e.target.value)}
+            onBlur={() => void onCommitRename(draftTitle)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                onCancelRename();
+              }
+            }}
+            aria-label={`Rename ${label}`}
+          />
+        </form>
+      ) : (
+        <Link
+          href={`/chat/${chat.id}`}
+          className={`side-nav-chat-row ${isCurrent ? 'is-active' : ''}`}
+          title={label}
+        >
+          {chat.pinned ? (
+            <svg
+              className="side-nav-chat-pin"
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-label="Pinned"
+            >
+              <path d="M16 3H8v2l2 2v5l-2 2v2h3v5l1 1 1-1v-5h3v-2l-2-2V7l2-2V3z" />
+            </svg>
+          ) : (
+            <span className="side-nav-chat-dot" />
+          )}
+          <span className="side-nav-chat-title">{label}</span>
+        </Link>
+      )}
+
+      {!isRenaming && (
+        <button
+          ref={buttonRef}
+          type="button"
+          className="side-nav-chat-more"
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          aria-controls={menuId}
+          aria-label={`Actions for ${label}`}
+          title="Chat options (right-click)"
+          onClick={handleMenuButtonClick}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <circle cx="5" cy="12" r="2" />
+            <circle cx="12" cy="12" r="2" />
+            <circle cx="19" cy="12" r="2" />
+          </svg>
+        </button>
+      )}
+
+      <div
+        ref={popoverRef}
+        id={menuId}
+        role="menu"
+        aria-label={`Actions for ${label}`}
+        className="gm-chat-popover"
+        {...({ popover: 'auto' } as Record<string, string>)}
+      >
+        <button
+          type="button"
+          role="menuitem"
+          className="gm-chat-menu-btn"
+          onClick={() => {
+            hidePopover();
+            onStartRename();
+          }}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
+          </svg>
+          <span>Rename</span>
+        </button>
+
+        <button
+          type="button"
+          role="menuitem"
+          className="gm-chat-menu-btn"
+          onClick={() => {
+            hidePopover();
+            void onTogglePin();
+          }}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 17v5" />
+            <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+          </svg>
+          <span>{chat.pinned ? 'Unpin' : 'Pin'}</span>
+        </button>
+
+        <button
+          type="button"
+          role="menuitem"
+          className="gm-chat-menu-btn is-danger"
+          onClick={() => {
+            hidePopover();
+            onRequestDelete();
+          }}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <polyline points="3 6 5 6 21 6" />
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+            <path d="M10 11v6M14 11v6" />
+          </svg>
+          <span>Delete</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function TopNav() {
   const pathname = usePathname();
+  const router = useRouter();
   const [status, setStatus] = useState<BackendStatus | null | undefined>(undefined);
   const [showDashboard, setShowDashboard] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
@@ -101,6 +372,8 @@ export default function TopNav() {
   const [graphs, setGraphs] = useState<GraphInfo[]>([]);
   const [isChatsExpanded, setIsChatsExpanded] = useState<boolean>(true);
   const [showNewChat, setShowNewChat] = useState<boolean>(false);
+  const [renamingChatId, setRenamingChatId] = useState<string | null>(null);
+  const [deleteTargetChat, setDeleteTargetChat] = useState<ChatSummary | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const sidebarRef = useRef<HTMLElement | null>(null);
   const { profile, tasks } = useProfileAndTasks();
@@ -110,12 +383,12 @@ export default function TopNav() {
 
   useEffect(() => {
     setAvatarFailed(false);
-  }, [user?.picture]);
+  }, [user?.picture, profile?.customAvatar]);
 
-  const displayName = user?.name || profile?.name || 'User';
-  const displayEmail = user?.email || 'Dashboard & Settings';
-  const displayAvatar =
-    !avatarFailed && user?.picture ? user.picture : profile?.avatar;
+  const resolvedProfile = resolveUserProfile(profile, user, avatarFailed);
+  const displayName = resolvedProfile.name;
+  const displayEmail = user?.email || 'Profile & Settings';
+  const displayAvatar = resolvedProfile.avatar;
 
   const handleLogout = async () => {
     if (loggingOut) return;
@@ -166,10 +439,47 @@ export default function TopNav() {
   const loadChats = useCallback(async () => {
     try {
       const [chatList, graphList] = await Promise.all([listChats(), listGraphs()]);
-      setChats(chatList);
+      setChats(sortChatList(chatList));
       setGraphs(graphList);
     } catch {}
   }, []);
+
+  const handleRenameChat = async (chat: ChatSummary, nextTitle: string) => {
+    setRenamingChatId(null);
+    const trimmed = nextTitle.trim();
+    if (!trimmed || trimmed === chat.title) return;
+    setChats((prev) => prev.map((item) => (item.id === chat.id ? { ...item, title: trimmed } : item)));
+    try {
+      await updateChat(chat.id, { title: trimmed });
+      window.dispatchEvent(new Event('gm:chats-changed'));
+    } catch {
+      void loadChats();
+    }
+  };
+
+  const handleTogglePinChat = async (chat: ChatSummary) => {
+    const nextPinned = !chat.pinned;
+    setChats((prev) =>
+      sortChatList(prev.map((item) => (item.id === chat.id ? { ...item, pinned: nextPinned } : item)))
+    );
+    try {
+      await updateChat(chat.id, { pinned: nextPinned });
+      window.dispatchEvent(new Event('gm:chats-changed'));
+    } catch {
+      void loadChats();
+    }
+  };
+
+  const handleConfirmDeleteChat = async () => {
+    if (!deleteTargetChat) return;
+    const targetId = deleteTargetChat.id;
+    await deleteChat(targetId);
+    setChats((prev) => prev.filter((item) => item.id !== targetId));
+    window.dispatchEvent(new Event('gm:chats-changed'));
+    if (pathname === `/chat/${targetId}`) {
+      router.push('/');
+    }
+  };
 
   useEffect(() => {
     void getBackendStatus().then(setStatus);
@@ -389,20 +699,19 @@ export default function TopNav() {
                         {chats.length === 0 ? (
                           <div className="side-nav-empty-chats">No chats yet</div>
                         ) : (
-                          chats.map((c) => {
-                            const isCurrent = pathname === `/chat/${c.id}`;
-                            return (
-                              <Link
-                                key={c.id}
-                                href={`/chat/${c.id}`}
-                                className={`side-nav-chat-row ${isCurrent ? 'is-active' : ''}`}
-                                title={c.title || 'Untitled chat'}
-                              >
-                                <span className="side-nav-chat-dot" />
-                                <span className="side-nav-chat-title">{c.title || 'Untitled chat'}</span>
-                              </Link>
-                            );
-                          })
+                          chats.map((c) => (
+                            <SidebarChatItem
+                              key={c.id}
+                              chat={c}
+                              isCurrent={pathname === `/chat/${c.id}`}
+                              isRenaming={renamingChatId === c.id}
+                              onStartRename={() => setRenamingChatId(c.id)}
+                              onCommitRename={(title) => handleRenameChat(c, title)}
+                              onCancelRename={() => setRenamingChatId(null)}
+                              onTogglePin={() => handleTogglePinChat(c)}
+                              onRequestDelete={() => setDeleteTargetChat(c)}
+                            />
+                          ))
                         )}
                       </div>
                     </div>
@@ -484,7 +793,9 @@ export default function TopNav() {
                 alt={displayName}
                 className="side-nav-avatar"
                 referrerPolicy="no-referrer"
-                onError={() => setAvatarFailed(true)}
+                onError={() => {
+                  if (displayAvatar === user?.picture) setAvatarFailed(true);
+                }}
               />
               <span className="side-nav-avatar-dot" />
               {(tasks?.length ?? 0) > 0 && <span className="side-nav-badge">{tasks.length}</span>}
@@ -557,6 +868,16 @@ export default function TopNav() {
             setShowNewChat(false);
             void loadChats();
           }}
+        />
+      )}
+
+      {deleteTargetChat && (
+        <ConfirmDialog
+          title="Delete this chat?"
+          message={`“${deleteTargetChat.title || 'Untitled chat'}” and its conversation history will be permanently removed. Your document graphs remain untouched.`}
+          confirmLabel="Delete chat"
+          onConfirm={handleConfirmDeleteChat}
+          onClose={() => setDeleteTargetChat(null)}
         />
       )}
     </>

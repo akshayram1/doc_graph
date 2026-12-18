@@ -182,6 +182,7 @@ def _summary(chat: dict[str, Any]) -> dict[str, Any]:
         "id": chat["id"],
         "title": chat["title"],
         "graph_ids": chat["graph_ids"],
+        "pinned": bool(chat.get("pinned", False)),
         "created_at": chat["created_at"],
         "updated_at": chat["updated_at"],
         "message_count": len(messages),
@@ -282,7 +283,7 @@ def list_chats(owner_id: str | None = None) -> list[dict[str, Any]]:
         try:
             chats = sorted(
                 _all_chats(owner_id=owner_id),
-                key=lambda chat: chat.get("updated_at", ""),
+                key=lambda chat: (bool(chat.get("pinned", False)), chat.get("updated_at", "")),
                 reverse=True,
             )
         except Exception as exc:
@@ -310,6 +311,7 @@ def create_chat(title: str | None, graph_ids: list[str], owner_id: str | None = 
             "id": uuid4().hex[:12],
             "title": (title or "").strip() or "New chat",
             "graph_ids": [gid for gid in graph_ids if gid in known],
+            "pinned": False,
             "created_at": now,
             "updated_at": now,
             "messages": [],
@@ -324,6 +326,7 @@ def update_chat(
     chat_id: str,
     title: str | None = None,
     graph_ids: list[str] | None = None,
+    pinned: bool | None = None,
     owner_id: str | None = None,
 ) -> dict[str, Any] | None:
     with _lock:
@@ -335,7 +338,10 @@ def update_chat(
         if graph_ids is not None:
             known = {graph["id"] for graph in list_graphs(owner_id=owner_id)}
             chat["graph_ids"] = [gid for gid in graph_ids if gid in known]
-        chat["updated_at"] = _now()
+        if pinned is not None:
+            chat["pinned"] = bool(pinned)
+        if title is not None or graph_ids is not None:
+            chat["updated_at"] = _now()
         _upsert_chat(chat)
         return chat
 

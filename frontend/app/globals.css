@@ -6409,7 +6409,7 @@ h2 {
   font-size: 11px;
 }
 
-.suggest {
+.suggest button {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 4px;
@@ -6417,7 +6417,7 @@ h2 {
   font-size: 13px;
 }
 
-.suggest:hover {
+.suggest button:hover:not(:disabled) {
   border-color: var(--ink);
   color: var(--ink);
 }

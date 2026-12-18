@@ -45,6 +45,14 @@ export default function ChatPage() {
       .catch((cause) => setError(cause instanceof Error ? cause.message : 'Chat not found'));
   }, [id]);
 
+  useEffect(() => {
+    const syncChat = () => {
+      void getChat(id).then(setChat).catch(() => {});
+    };
+    window.addEventListener('gm:chats-changed', syncChat);
+    return () => window.removeEventListener('gm:chats-changed', syncChat);
+  }, [id]);
+
   const graphById = useMemo(() => new Map(graphs.map((g) => [g.id, g])), [graphs]);
 
   const changeScope = async (ids: string[]) => {
@@ -178,7 +186,7 @@ export default function ChatPage() {
             {showGraph && (
               <>
                 <div className="split-handle" onPointerDown={startResize} title="Drag to resize" />
-                <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}>
+                <div className="chat-graph-pane">
                   <GraphVisualizer
                     graphs={graphs}
                     graphIds={chat.graph_ids}

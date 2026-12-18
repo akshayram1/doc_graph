@@ -9,9 +9,16 @@ export type Theme = 'light' | 'dark' | 'system';
 export type UserProfile = {
   name: string;
   avatar: string;
-  status: string;
-  bio?: string;
+  userId?: string;
+  customName?: string;
+  customAvatar?: string;
 };
+
+export type AuthUserLike = {
+  id?: string | null;
+  name?: string | null;
+  picture?: string | null;
+} | null | undefined;
 
 export type ProjectTask = {
   id: string;
@@ -47,11 +54,27 @@ export const DEFAULT_AVATARS = [
 ];
 
 const INITIAL_PROFILE: UserProfile = {
-  name: 'Spidey',
+  name: 'User',
   avatar: DEFAULT_AVATARS[0].url,
-  status: 'Connected',
-  bio: 'Knowledge Graph Explorer & AI Co-pilot',
 };
+
+/** Resolve display name and avatar, honoring per-user customizations over Google defaults. */
+export function resolveUserProfile(
+  profile: UserProfile,
+  user: AuthUserLike,
+  avatarFailed = false
+): { name: string; avatar: string; isCustomized: boolean } {
+  const matchesUser = !user?.id || !profile.userId || profile.userId === user.id;
+  const customName = matchesUser ? profile.customName?.trim() : '';
+  const customAvatar = matchesUser ? profile.customAvatar : '';
+  const googleAvatar = !avatarFailed && user?.picture ? user.picture : '';
+
+  return {
+    name: customName || user?.name || profile.name || 'User',
+    avatar: customAvatar || googleAvatar || profile.avatar || DEFAULT_AVATARS[0].url,
+    isCustomized: Boolean(customName || customAvatar),
+  };
+}
 
 const PROFILE_KEY = 'finsk_user_profile_v2';
 const TASKS_KEY = 'finsk_project_tasks_v2';
@@ -93,7 +116,7 @@ export function compressAvatarImage(file: File, maxDim = 256, quality = 0.88): P
     reader.onabort = () => reject(new Error(`Reading "${file.name}" was aborted.`));
     reader.onload = (e) => {
       const img = new Image();
-      img.onerror = () => reject(new Error(`Cannot read "${file.name}". This model does not support image input. Please upload a PDF or CSV document instead.`));
+      img.onerror = () => reject(new Error(`Cannot read "${file.name}". Please choose a PNG, JPG, or WebP image.`));
       img.onload = () => {
         try {
           const canvas = document.createElement('canvas');
@@ -303,12 +326,20 @@ export function useProfileAndTasks() {
       window.dispatchEvent(new Event('finsk-tasks-updated'));
     } catch {}
 
-    if (newProfile.name && newProfile.name !== profile.name) {
-      logProjectTask('profile', `Change name to ${newProfile.name}`, `Changed profile name to ${newProfile.name}`);
+    if (newProfile.customName && newProfile.customName !== profile.customName) {
+      logProjectTask('profile', `Change name to ${newProfile.customName}`, `Changed profile name to ${newProfile.customName}`);
     }
-    if (newProfile.avatar && newProfile.avatar !== profile.avatar) {
-      logProjectTask('profile', 'Update profile picture', 'Changed user avatar in project');
+    if (newProfile.customAvatar && newProfile.customAvatar !== profile.customAvatar) {
+      logProjectTask('profile', 'Update profile picture', 'Changed profile picture');
     }
+  };
+
+  const resetCustomProfile = () => {
+    setProfile(INITIAL_PROFILE);
+    try {
+      localStorage.removeItem(PROFILE_KEY);
+      window.dispatchEvent(new Event('finsk-tasks-updated'));
+    } catch {}
   };
 
   const logProjectTask = (
@@ -376,6 +407,7 @@ export function useProfileAndTasks() {
     toggleTheme,
     isLoaded,
     saveProfile,
+    resetCustomProfile,
     logProjectTask,
     removeTask,
     resetToProjectTasks,

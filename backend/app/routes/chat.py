@@ -73,6 +73,7 @@ def update_chat(
         chat_id,
         title=request.title,
         graph_ids=request.graph_ids,
+        pinned=request.pinned,
         owner_id=user.id,
     )
     if chat is None:

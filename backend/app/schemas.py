@@ -118,6 +118,7 @@ class ChatSummary(BaseModel):
     id: str
     title: str
     graph_ids: list[str]
+    pinned: bool = False
     created_at: str
     updated_at: str
     message_count: int
@@ -128,6 +129,7 @@ class ChatSession(BaseModel):
     id: str
     title: str
     graph_ids: list[str]
+    pinned: bool = False
     created_at: str
     updated_at: str
     messages: list[StoredMessage]
@@ -141,6 +143,7 @@ class ChatCreate(BaseModel):
 class ChatUpdate(BaseModel):
     title: str | None = None
     graph_ids: list[str] | None = None
+    pinned: bool | None = None
 
 
 class ChatSend(BaseModel):

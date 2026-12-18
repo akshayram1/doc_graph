@@ -92,6 +92,7 @@ export type ChatSummary = {
   id: string;
   title: string;
   graph_ids: string[];
+  pinned?: boolean;
   created_at: string;
   updated_at: string;
   message_count: number;
@@ -102,6 +103,7 @@ export type ChatSession = {
   id: string;
   title: string;
   graph_ids: string[];
+  pinned?: boolean;
   created_at: string;
   updated_at: string;
   messages: StoredMessage[];
@@ -309,7 +311,7 @@ export const createChat = (graphIds: string[], title?: string) => {
   return request<ChatSession>('/api/chats', json('POST', { graph_ids: graphIds, title }));
 };
 
-export const updateChat = (id: string, patch: { title?: string; graph_ids?: string[] }) => {
+export const updateChat = (id: string, patch: { title?: string; graph_ids?: string[]; pinned?: boolean }) => {
   clearClientApiCache();
   return request<ChatSession>(`/api/chats/${id}`, json('PATCH', patch));
 };
