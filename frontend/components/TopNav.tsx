@@ -6,6 +6,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import TaskDashboardPanel from '@/components/TaskDashboardPanel';
 import CommandPalette from '@/components/CommandPalette';
 import ThemeToggle from '@/components/ThemeToggle';
+import { useAuth } from '@/components/AuthProvider';
 import { NewChatDialog } from '@/components/Dialogs';
 import {
   getBackendStatus,
@@ -103,6 +104,24 @@ export default function TopNav() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const sidebarRef = useRef<HTMLElement | null>(null);
   const { profile, tasks } = useProfileAndTasks();
+  const { user, logout } = useAuth();
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [user?.picture]);
+
+  const displayName = user?.name || profile?.name || 'User';
+  const displayEmail = user?.email || 'Dashboard & Settings';
+  const displayAvatar =
+    !avatarFailed && user?.picture ? user.picture : profile?.avatar;
+
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    await logout();
+  };
 
   useEffect(() => {
     const el = sidebarRef.current;
@@ -457,21 +476,65 @@ export default function TopNav() {
             className={`side-nav-profile-btn ${showDashboard ? 'is-active' : ''}`}
             onClick={() => setShowDashboard((v) => !v)}
             aria-label="Toggle Profile, Settings, Tasks & Help dashboard"
-            title="Profile, Settings & Tasks"
+            title={`${displayName}${user?.email ? ` (${user.email})` : ''} · Profile & Settings`}
           >
             <div className="side-nav-avatar-wrap">
-              <img src={profile?.avatar} alt={profile?.name || 'Profile'} className="side-nav-avatar" />
+              <img
+                src={displayAvatar}
+                alt={displayName}
+                className="side-nav-avatar"
+                referrerPolicy="no-referrer"
+                onError={() => setAvatarFailed(true)}
+              />
               <span className="side-nav-avatar-dot" />
               {(tasks?.length ?? 0) > 0 && <span className="side-nav-badge">{tasks.length}</span>}
             </div>
             <div className="side-nav-profile-meta">
-              <span className="side-nav-profile-name">{profile?.name || 'Spidey'}</span>
-              <span className="side-nav-profile-sub">Dashboard & Settings</span>
+              <span className="side-nav-profile-name">{displayName}</span>
+              <span className="side-nav-profile-sub" title={displayEmail}>
+                {displayEmail}
+              </span>
             </div>
             <span className="side-nav-tooltip" role="tooltip">
-              {profile?.name || 'Spidey'} · Dashboard
+              {displayName} · {displayEmail}
             </span>
           </button>
+
+          {user && (
+            <button
+              type="button"
+              className="side-nav-logout-btn"
+              onClick={() => void handleLogout()}
+              disabled={loggingOut}
+              aria-label="Log out"
+              title="Log out"
+            >
+              <span className="side-nav-tool-icon" aria-hidden>
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <polyline points="16 17 21 12 16 7" />
+                  <line x1="21" y1="12" x2="9" y2="12" />
+                </svg>
+              </span>
+              <span className="side-nav-tool-label">
+                {loggingOut ? 'Logging out…' : 'Log out'}
+              </span>
+              {isCollapsed && (
+                <span className="side-nav-tooltip" role="tooltip">
+                  Log out
+                </span>
+              )}
+            </button>
+          )}
         </div>
       </aside>
 

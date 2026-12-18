@@ -3,7 +3,7 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { getGraph, listGraphs } from '@/lib/api';
+import { getGraph, type GraphInfo } from '@/lib/api';
 import { typeStyle } from '@/lib/nodeTypes';
 
 type PreviewNode = {
@@ -19,108 +19,109 @@ type PreviewNode = {
 
 type PreviewLink = { source: string; target: string };
 
-const SAMPLE = [
-  ['Placement Portal', 'concept'], ['Python', 'skill'], ['React', 'skill'], ['Machine Learning', 'concept'],
-  ['Dr. Meera Iyer', 'faculty'], ['Priya Nair', 'student'], ['Hassan Ali', 'student'], ['Sana Qureshi', 'student'],
-  ['Microsoft', 'company'], ['Razorpay', 'company'], ['Google', 'company'], ['Software Engineer', 'job'],
-  ['Data Structures', 'course'], ['Algorithms', 'course'], ['Embedded Systems', 'course'], ['Full Stack Development', 'course'],
-  ['Campus Knowledge Graph', 'project'], ['Placement Portal Project', 'project'], ['Campus Drive', 'process'], ['Interview Prep', 'process'],
-  ['Neural Networks', 'algorithm'], ['Graph Search', 'algorithm'], ['Arjun Mehta', 'student'], ['Dr. Ananya Rao', 'faculty'],
-  ['Machine Learning Engineer', 'job'], ['Backend Engineer', 'job'], ['Firmware Engineer', 'job'], ['JavaScript', 'skill'],
-  ['TypeScript', 'skill'], ['SQL', 'skill'], ['Docker', 'skill'], ['Computer Science', 'department'],
-  ['Electronics', 'department'], ['IIT Bombay', 'institution'], ['NIT Trichy', 'institution'], ['Embedded C', 'skill'],
-  ['Placement Report', 'metric'], ['CGPA', 'metric'], ['Hiring Rate', 'metric'], ['Frontend Engineer', 'job'],
-] as const;
-
-const SAMPLE_LINKS: Array<[number, number]> = [
-  [0, 16], [0, 17], [0, 18], [0, 19], [1, 3], [1, 12], [1, 27], [2, 0], [2, 27], [2, 28],
-  [3, 20], [3, 21], [3, 36], [4, 0], [4, 12], [4, 31], [5, 0], [5, 8], [5, 25], [5, 38],
-  [6, 9], [6, 26], [6, 37], [7, 0], [7, 13], [7, 39], [8, 11], [8, 25], [8, 38], [9, 11],
-  [9, 26], [10, 11], [10, 31], [11, 24], [12, 13], [12, 36], [13, 21], [14, 35], [14, 36], [15, 0],
-  [15, 28], [15, 39], [16, 3], [16, 17], [17, 6], [18, 0], [18, 38], [19, 11], [20, 3], [21, 13],
-  [22, 7], [22, 34], [23, 12], [23, 33], [24, 3], [24, 27], [25, 8], [25, 9], [26, 6], [27, 2],
-  [28, 15], [29, 27], [30, 3], [31, 16], [32, 33], [33, 34], [34, 35], [36, 0], [37, 0], [38, 24],
-  [39, 15], [5, 16], [7, 16], [23, 0], [4, 33], [22, 32],
-];
-
 function seeded(i: number) {
   const x = Math.sin(i * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
 }
 
-/** Local, lazy-loaded interactive graph preview for the Home hero. */
-export default function HeroGraph() {
+/** Local, lazy-loaded interactive graph preview for the Home hero (latest document only). */
+export default function HeroGraph({
+  graphs,
+  loading = false,
+}: {
+  graphs: GraphInfo[] | null;
+  loading?: boolean;
+}) {
   const router = useRouter();
   const reduce = useReducedMotion();
   const [rawNodes, setRawNodes] = useState<Array<{ uid: string; label: string; type: string }>>([]);
   const [rawLinks, setRawLinks] = useState<PreviewLink[]>([]);
-  const [graphId, setGraphId] = useState<string | null>(null);
+  const [fetching, setFetching] = useState(false);
   const [hoverId, setHoverId] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const nodeEls = useRef(new Map<string, SVGGElement>());
   const cursorRef = useRef<{ x: number; y: number } | null>(null);
   const offsets = useRef(new Map<string, { x: number; y: number }>());
 
+  const latestGraph = useMemo(() => {
+    const withNodes = (graphs ?? []).filter((g) => g.node_count > 0);
+    if (withNodes.length === 0) return null;
+    return [...withNodes].sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at))[0];
+  }, [graphs]);
+
+  const targetId = latestGraph?.id ?? null;
+
   useEffect(() => {
     let cancelled = false;
+    if (!targetId) {
+      setRawNodes([]);
+      setRawLinks([]);
+      setFetching(false);
+      return;
+    }
+
+    setFetching(true);
     (async () => {
       try {
-        const graphs = await listGraphs();
-        const withNodes = graphs.filter((g) => g.node_count > 0);
-        if (withNodes.length === 0) return;
-        const target = [...withNodes].sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at))[0];
-        const data = await getGraph([target.id]);
+        const data = await getGraph([targetId]);
         if (cancelled) return;
+
         const deg = new Map<string, number>();
         for (const e of data.edges) {
           deg.set(e.source, (deg.get(e.source) ?? 0) + 1);
           deg.set(e.target, (deg.get(e.target) ?? 0) + 1);
         }
+
         const picked = [...data.nodes]
           .sort((a, b) => (deg.get(b.uid) ?? 0) - (deg.get(a.uid) ?? 0))
           .slice(0, 40);
-        if (picked.length < 3) return;
+
         const ids = new Set(picked.map((n) => n.uid));
         const links = data.edges
           .filter((e) => ids.has(e.source) && ids.has(e.target))
-          .sort((a, b) => (deg.get(b.source)! + deg.get(b.target)!) - (deg.get(a.source)! + deg.get(a.target)!))
+          .sort(
+            (a, b) =>
+              (deg.get(b.source) ?? 0) +
+              (deg.get(b.target) ?? 0) -
+              ((deg.get(a.source) ?? 0) + (deg.get(a.target) ?? 0)),
+          )
           .slice(0, 85)
           .map((e) => ({ source: e.source, target: e.target }));
+
         setRawNodes(picked.map((n) => ({ uid: n.uid, label: n.label, type: n.type })));
         setRawLinks(links);
-        setGraphId(target.id);
       } catch {
-        // Fall back to sample data when the API is not ready.
+        if (!cancelled) {
+          setRawNodes([]);
+          setRawLinks([]);
+        }
+      } finally {
+        if (!cancelled) setFetching(false);
       }
     })();
+
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [targetId, latestGraph?.node_count]);
 
   const { nodes, links } = useMemo(() => {
-    const source = rawNodes.length >= 3 ? rawNodes : SAMPLE.map(([label, type], i) => ({ uid: `sample-${i}`, label, type }));
-    const degrees = new Map<string, number>();
-    let linkPairs: PreviewLink[];
-    if (rawLinks.length > 0) {
-      linkPairs = rawLinks;
-      for (const e of rawLinks) {
-        degrees.set(e.source, (degrees.get(e.source) ?? 0) + 1);
-        degrees.set(e.target, (degrees.get(e.target) ?? 0) + 1);
-      }
-    } else {
-      linkPairs = SAMPLE_LINKS.map(([a, b]) => ({ source: source[a].uid, target: source[b].uid }));
-      for (const e of linkPairs) {
-        degrees.set(e.source, (degrees.get(e.source) ?? 0) + 1);
-        degrees.set(e.target, (degrees.get(e.target) ?? 0) + 1);
-      }
+    if (rawNodes.length === 0) {
+      return { nodes: [] as PreviewNode[], links: [] as PreviewLink[] };
     }
+
+    const degrees = new Map<string, number>();
+    for (const e of rawLinks) {
+      degrees.set(e.source, (degrees.get(e.source) ?? 0) + 1);
+      degrees.set(e.target, (degrees.get(e.target) ?? 0) + 1);
+    }
+
     const w = 520;
     const h = 420;
-    const outNodes: PreviewNode[] = source.map((node, i) => {
-      const count = source.length;
+    const outNodes: PreviewNode[] = rawNodes.map((node, i) => {
+      const count = rawNodes.length;
       const angle = i * 2.399963;
-      const radius = Math.sqrt((i + 0.6) / count) * 1;
+      const radius = Math.sqrt((i + 0.6) / count);
       const jitterX = (seeded(i * 3 + 1) - 0.5) * 52;
       const jitterY = (seeded(i * 3 + 2) - 0.5) * 44;
       const deg = degrees.get(node.uid) ?? 1;
@@ -135,13 +136,13 @@ export default function HeroGraph() {
         degree: deg,
       };
     });
-    return { nodes: outNodes, links: linkPairs };
+    return { nodes: outNodes, links: rawLinks };
   }, [rawNodes, rawLinks]);
 
   const nodeById = useMemo(() => new Map(nodes.map((n) => [n.uid, n])), [nodes]);
   const topLabelIds = useMemo(
     () => new Set([...nodes].sort((a, b) => b.degree - a.degree).slice(0, 6).map((n) => n.uid)),
-    [nodes]
+    [nodes],
   );
   const neighbors = useMemo(() => {
     if (!hoverId) return new Set<string>();
@@ -155,6 +156,7 @@ export default function HeroGraph() {
 
   // Gentle floating + slight pull toward the cursor.
   useEffect(() => {
+    if (nodes.length === 0) return;
     if (reduce) {
       nodes.forEach((n) => {
         nodeEls.current.get(n.uid)?.setAttribute('transform', `translate(${n.x.toFixed(1)} ${n.y.toFixed(1)})`);
@@ -207,14 +209,36 @@ export default function HeroGraph() {
   }, []);
 
   const openNode = (node: PreviewNode) => {
-    if (graphId && !node.uid.startsWith('sample-')) {
-      router.push(`/graph?ids=${encodeURIComponent(graphId)}&node=${encodeURIComponent(node.uid)}`);
+    if (targetId) {
+      router.push(`/graph?ids=${encodeURIComponent(targetId)}&node=${encodeURIComponent(node.uid)}`);
     } else {
       router.push('/graph');
     }
   };
 
   const hovered = hoverId ? nodeById.get(hoverId) : null;
+
+  if (loading || fetching) {
+    return <div className="hg-skeleton skeleton" aria-label="Loading latest document graph preview" />;
+  }
+
+  if (!latestGraph || nodes.length === 0) {
+    return (
+      <div className="hg-wrap hg-empty" role="status">
+        <svg viewBox="0 0 120 64" width="120" height="64" aria-hidden="true">
+          <line x1="22" y1="22" x2="56" y2="38" className="wd-empty-line" />
+          <line x1="56" y1="38" x2="96" y2="20" className="wd-empty-line" />
+          <line x1="56" y1="38" x2="70" y2="56" className="wd-empty-line" />
+          <circle cx="22" cy="22" r="6" className="wd-empty-node" />
+          <circle cx="56" cy="38" r="8" className="wd-empty-node is-hot" />
+          <circle cx="96" cy="20" r="5" className="wd-empty-node" />
+          <circle cx="70" cy="56" r="5" className="wd-empty-node" />
+        </svg>
+        <strong>No document graph to preview yet</strong>
+        <span>Upload a PDF or CSV below to see nodes from your latest document here.</span>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -230,7 +254,7 @@ export default function HeroGraph() {
         className="hg-svg"
         viewBox="0 0 520 420"
         role="img"
-        aria-label="Interactive knowledge graph preview. Hover a node to see its name. Click a node to open it in Graph explorer."
+        aria-label={`Interactive knowledge graph preview for ${latestGraph.name}. Hover a node to see its name. Click a node to open it in Graph explorer.`}
       >
         <g>
           {links.map((link, i) => {

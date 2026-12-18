@@ -35,8 +35,8 @@ MAX_DEBUG_LINES = 80
 
 _jobs: dict[str, dict[str, Any]] = {}
 _tasks: set[asyncio.Task] = set()
-# One in-flight job per file hash, so a double-click does not extract twice.
-_active_hashes: dict[str, str] = {}
+# One in-flight job per (owner, file hash), so a double-click does not extract twice.
+_active_hashes: dict[tuple[str | None, str], str] = {}
 
 
 def _note(job: dict[str, Any], message: str) -> None:
@@ -48,13 +48,15 @@ def _note(job: dict[str, Any], message: str) -> None:
 
 
 def _register_graph(graph_id: str, ingested: int, extracted: int, job: dict[str, Any]) -> dict:
-    edges = len(fetch_graph(extracted + 10, [graph_id]).edges)
+    owner_id = job.get("owner_id")
+    edges = len(fetch_graph(extracted + 10, [graph_id], owner_id=owner_id).edges)
     return registry.create_graph(
         name=job["name"],
         filename=job["filename"],
         node_count=ingested,
         edge_count=edges,
         graph_id=graph_id,
+        owner_id=owner_id,
     )
 
 
@@ -75,10 +77,12 @@ def create_job(
     display_name: str,
     size: int,
     file_hash: str = "",
+    owner_id: str | None = None,
 ) -> dict[str, Any]:
     _prune()
     job: dict[str, Any] = {
         "job_id": uuid4().hex[:12],
+        "owner_id": owner_id,
         "status": "queued",
         "stage": "queued",
         "message": "Queued...",
@@ -103,9 +107,14 @@ def create_job(
     return job
 
 
-def get_job(job_id: str) -> dict[str, Any] | None:
+def get_job(job_id: str, owner_id: str | None = None) -> dict[str, Any] | None:
     _prune()
-    return _jobs.get(job_id)
+    job = _jobs.get(job_id)
+    if job is None:
+        return None
+    if owner_id is not None and job.get("owner_id") != owner_id:
+        return None
+    return job
 
 
 def start_job(job: dict[str, Any], path: Path, settings: Settings) -> None:
@@ -148,7 +157,8 @@ async def _wait_for_duplicate(job: dict[str, Any]) -> None:
     file_hash = job.get("file_hash") or ""
     if not file_hash:
         return
-    previous = _active_hashes.get(file_hash)
+    owner_id = job.get("owner_id")
+    previous = _active_hashes.get((owner_id, file_hash))
     if not previous or previous == job["job_id"]:
         return
 
@@ -162,6 +172,7 @@ async def _wait_for_duplicate(job: dict[str, Any]) -> None:
 
 async def _run(job: dict[str, Any], path: Path, settings: Settings) -> None:
     graph_id: str | None = None
+    owner_id = job.get("owner_id")
     file_hash = job.get("file_hash") or ""
     timings: dict[str, float] = job["timings"]
     started = time.perf_counter()
@@ -169,18 +180,18 @@ async def _run(job: dict[str, Any], path: Path, settings: Settings) -> None:
     try:
         await _wait_for_duplicate(job)
         if file_hash:
-            _active_hashes[file_hash] = job["job_id"]
+            _active_hashes[(owner_id, file_hash)] = job["job_id"]
 
         # ---- cache by file hash: identical bytes never run extraction twice
         if file_hash and settings.hash_cache_enabled:
             job["stage"] = "cache"
             _note(job, "checking whether this exact file was already uploaded...")
             lookup_started = time.perf_counter()
-            cached_id = await asyncio.to_thread(find_graph_by_hash, file_hash)
+            cached_id = await asyncio.to_thread(find_graph_by_hash, file_hash, owner_id)
             timings["hash_lookup"] = round(time.perf_counter() - lookup_started, 3)
 
             if cached_id:
-                cached_graph = await asyncio.to_thread(registry.get_graph, cached_id)
+                cached_graph = await asyncio.to_thread(registry.get_graph, cached_id, owner_id)
                 if cached_graph:
                     _note(
                         job,
@@ -285,6 +296,7 @@ async def _run(job: dict[str, Any], path: Path, settings: Settings) -> None:
                 timings=store_timings,
                 file_hash=(file_hash or None) if cacheable else None,
                 on_progress=save_progress,
+                owner_id=owner_id,
             ),
         )
         timings.update(store_timings)
@@ -298,7 +310,7 @@ async def _run(job: dict[str, Any], path: Path, settings: Settings) -> None:
                 job, lambda: _register_graph(graph_id, ingested, len(report.nodes), job)
             )
         except Exception as exc:
-            graph = await asyncio.to_thread(registry.get_graph, graph_id)
+            graph = await asyncio.to_thread(registry.get_graph, graph_id, owner_id)
             if graph is None:
                 raise
             _note(job, f"nodes are in Qdrant, naming step failed: {exc}")
@@ -347,14 +359,14 @@ async def _run(job: dict[str, Any], path: Path, settings: Settings) -> None:
         if graph_id:
             # Never leave half-written nodes behind as an unnamed document.
             try:
-                removed = await asyncio.to_thread(delete_graph_nodes, graph_id)
+                removed = await asyncio.to_thread(delete_graph_nodes, graph_id, owner_id)
                 _note(job, f"rolled back {removed} partially saved nodes")
             except Exception as cleanup_exc:
                 _note(job, f"could not roll back partial nodes: {cleanup_exc}")
     finally:
         job["finished_at"] = time.time()
-        if file_hash and _active_hashes.get(file_hash) == job["job_id"]:
-            _active_hashes.pop(file_hash, None)
+        if file_hash and _active_hashes.get((owner_id, file_hash)) == job["job_id"]:
+            _active_hashes.pop((owner_id, file_hash), None)
         try:
             path.unlink(missing_ok=True)
         except OSError:

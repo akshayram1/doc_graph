@@ -5,8 +5,9 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from app.config import Settings, get_settings
-from app.schemas import UploadJobAccepted, UploadJobStatus
+from app.schemas import AuthUser, UploadJobAccepted, UploadJobStatus
 from app.services import jobs
+from app.services.auth import get_current_user
 
 router = APIRouter(prefix="/api", tags=["ingest"])
 
@@ -28,6 +29,7 @@ async def upload_file(
     file: UploadFile = File(...),
     name: str | None = Form(default=None),
     settings: Settings = Depends(get_settings),
+    user: AuthUser = Depends(get_current_user),
 ) -> UploadJobAccepted:
     """Store the file, then build its graph in the background.
 
@@ -88,7 +90,13 @@ async def upload_file(
     )
 
     try:
-        job = jobs.create_job(file.filename, display_name, size, file_hash=file_hash)
+        job = jobs.create_job(
+            file.filename,
+            display_name,
+            size,
+            file_hash=file_hash,
+            owner_id=user.id,
+        )
         jobs.start_job(job, temp_path, settings)
     except Exception as exc:
         temp_path.unlink(missing_ok=True)
@@ -105,8 +113,11 @@ async def upload_file(
 
 
 @router.get("/upload/{job_id}", response_model=UploadJobStatus)
-def upload_status(job_id: str) -> UploadJobStatus:
-    job = jobs.get_job(job_id)
+def upload_status(
+    job_id: str,
+    user: AuthUser = Depends(get_current_user),
+) -> UploadJobStatus:
+    job = jobs.get_job(job_id, owner_id=user.id)
     if job is None:
         raise HTTPException(
             status_code=404,

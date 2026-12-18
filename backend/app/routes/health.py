@@ -23,6 +23,7 @@ def status(settings: Settings = Depends(get_settings)) -> dict[str, Any]:
         "collection": settings.qdrant_collection,
         "qdrantConfigured": bool(settings.qdrant_url),
         "chatConfigured": bool(settings.api_keys),
+        "oauthConfigured": settings.oauth_configured,
         "apiKeyCount": len(settings.api_keys),
         "maxUploadMb": settings.max_upload_mb,
     }

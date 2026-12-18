@@ -16,13 +16,14 @@ from app.services.embeddings import encode_documents, encode_query
 
 SPARSE_VECTOR_NAME = "bm25"
 GRAPH_FIELD = "graph_id"
+OWNER_FIELD = "owner_id"
 DOC_NAME = "doc_name"
 DOC_FILE = "filename"
 DOC_COLOR = "color"
 DOC_CREATED = "doc_created_at"
 # Hash of the uploaded bytes, so the same file is never extracted twice.
 DOC_HASH = "file_hash"
-DOC_FIELDS = (DOC_NAME, DOC_FILE, DOC_COLOR, DOC_CREATED)
+DOC_FIELDS = (DOC_NAME, DOC_FILE, DOC_COLOR, DOC_CREATED, OWNER_FIELD)
 SCROLL_PAGE = 256
 UPSERT_BATCH = 512
 EMBED_BATCH = 64
@@ -38,8 +39,7 @@ _STOPWORDS = {
 _last_ensured: float = 0.0
 _ENSURE_TTL: float = 60.0
 
-_graphs_cache: list[dict] | None = None
-_graphs_cache_time: float = 0.0
+_graphs_cache: dict[str | None, tuple[float, list[dict]]] = {}
 _GRAPHS_CACHE_TTL: float = 20.0
 
 _graph_fetch_cache: dict[tuple, tuple[float, GraphResponse]] = {}
@@ -48,7 +48,7 @@ _GRAPH_FETCH_TTL: float = 15.0
 
 def invalidate_caches() -> None:
     global _graphs_cache, _graph_fetch_cache, _last_ensured
-    _graphs_cache = None
+    _graphs_cache.clear()
     _graph_fetch_cache.clear()
 
 
@@ -154,16 +154,20 @@ def node_uid(graph_id: str, key: str) -> str:
     return f"{graph_id}:{key}"
 
 
-def point_id(graph_id: str, key: str) -> str:
-    return str(uuid5(NAMESPACE_URL, node_uid(graph_id, key)))
+def point_id(graph_id: str, key: str, owner_id: str | None = None) -> str:
+    seed = f"{owner_id}:{node_uid(graph_id, key)}" if owner_id else node_uid(graph_id, key)
+    return str(uuid5(NAMESPACE_URL, seed))
 
 
-def graph_filter(graph_ids: Sequence[str] | None) -> models.Filter | None:
-    if graph_ids is None:
+def graph_filter(graph_ids: Sequence[str] | None, owner_id: str | None = None) -> models.Filter | None:
+    conditions: list[models.FieldCondition] = []
+    if owner_id is not None:
+        conditions.append(models.FieldCondition(key=OWNER_FIELD, match=models.MatchValue(value=owner_id)))
+    if graph_ids is not None:
+        conditions.append(models.FieldCondition(key=GRAPH_FIELD, match=models.MatchAny(any=list(graph_ids))))
+    if not conditions:
         return None
-    return models.Filter(
-        must=[models.FieldCondition(key=GRAPH_FIELD, match=models.MatchAny(any=list(graph_ids)))]
-    )
+    return models.Filter(must=conditions)
 
 
 def ensure_collection() -> str:
@@ -212,6 +216,13 @@ def _ensure_collection_now(collection: str) -> None:
         client.create_payload_index(
             collection_name=collection,
             field_name=DOC_HASH,
+            field_schema=models.PayloadSchemaType.KEYWORD,
+            wait=True,
+        )
+    if OWNER_FIELD not in schema:
+        client.create_payload_index(
+            collection_name=collection,
+            field_name=OWNER_FIELD,
             field_schema=models.PayloadSchemaType.KEYWORD,
             wait=True,
         )
@@ -282,29 +293,39 @@ def _migrate_untagged(client: QdrantClient, collection: str) -> None:
     _adopt_untagged(client, collection, _scroll(client, collection, None, 100_000))
 
 
-def _document_meta(client: QdrantClient, collection: str, graph_id: str) -> dict:
+def _document_meta(client: QdrantClient, collection: str, graph_id: str, owner_id: str | None = None) -> dict:
     """Name, file, colour, and time already stored on this document's nodes."""
-    existing = _scroll(client, collection, [graph_id], 1)
+    existing = _scroll(client, collection, [graph_id], 1, owner_id=owner_id)
     if not existing:
         return {}
     payload = existing[0].payload or {}
     return {field: payload[field] for field in DOC_FIELDS if payload.get(field)}
 
 
-def stamp_document(graph_id: str, name: str, filename: str, color: str, created_at: str) -> None:
+def stamp_document(
+    graph_id: str,
+    name: str,
+    filename: str,
+    color: str,
+    created_at: str,
+    owner_id: str | None = None,
+) -> None:
     """Write document metadata onto every node of a graph. This is what other machines read."""
     collection = ensure_collection()
     client = get_client()
+    payload: dict[str, str] = {
+        DOC_NAME: name,
+        DOC_FILE: filename,
+        DOC_COLOR: color,
+        DOC_CREATED: created_at,
+    }
+    if owner_id is not None:
+        payload[OWNER_FIELD] = owner_id
     with_retries(
         lambda: client.set_payload(
             collection_name=collection,
-            payload={
-                DOC_NAME: name,
-                DOC_FILE: filename,
-                DOC_COLOR: color,
-                DOC_CREATED: created_at,
-            },
-            points=graph_filter([graph_id]),
+            payload=payload,
+            points=graph_filter([graph_id], owner_id=owner_id),
             wait=True,
         ),
         label="stamp_document",
@@ -312,35 +333,36 @@ def stamp_document(graph_id: str, name: str, filename: str, color: str, created_
     invalidate_caches()
 
 
-def document_graphs() -> list[dict]:
-    """One card per document actually stored in Qdrant, including older uploads.
+def document_graphs(owner_id: str | None = None) -> list[dict]:
+    """One card per document actually stored in Qdrant for this user.
 
     Cached for 20s to ensure instant tab switching. Invalidated on upload or delete.
     A short Qdrant outage serves the last good list instead of failing the page.
     """
-    global _graphs_cache, _graphs_cache_time
+    global _graphs_cache
     now = time.time()
-    if _graphs_cache is not None and now - _graphs_cache_time < _GRAPHS_CACHE_TTL:
-        return _graphs_cache
+    cached = _graphs_cache.get(owner_id)
+    if cached is not None and now - cached[0] < _GRAPHS_CACHE_TTL:
+        return cached[1]
 
     try:
-        graphs = _compute_document_graphs()
+        graphs = _compute_document_graphs(owner_id=owner_id)
     except Exception as exc:
-        if _graphs_cache is not None and is_transient_error(exc):
+        if cached is not None and is_transient_error(exc):
             print(f"[qdrant] graphs list unavailable ({exc}); serving the last good list", flush=True)
-            return _graphs_cache
+            return cached[1]
         raise
 
-    _graphs_cache = graphs
-    _graphs_cache_time = now
+    _graphs_cache[owner_id] = (now, graphs)
     return graphs
 
 
-def _compute_document_graphs() -> list[dict]:
+def _compute_document_graphs(owner_id: str | None = None) -> list[dict]:
     collection = ensure_collection()
     client = get_client()
-    records = _scroll(client, collection, None, 100_000)
-    _adopt_untagged(client, collection, records)
+    records = _scroll(client, collection, None, 100_000, owner_id=owner_id)
+    if owner_id is None:
+        _adopt_untagged(client, collection, records)
     groups: dict[str, dict] = {}
 
     for record in records:
@@ -399,15 +421,16 @@ def _compute_document_graphs() -> list[dict]:
     return graphs
 
 
-def find_graph_by_hash(file_hash: str) -> str | None:
+def find_graph_by_hash(file_hash: str, owner_id: str | None = None) -> str | None:
     """Graph id already built from a file with these exact bytes, if any."""
     if not file_hash:
         return None
     collection = ensure_collection()
     client = get_client()
-    flt = models.Filter(
-        must=[models.FieldCondition(key=DOC_HASH, match=models.MatchValue(value=file_hash))]
-    )
+    conditions = [models.FieldCondition(key=DOC_HASH, match=models.MatchValue(value=file_hash))]
+    if owner_id is not None:
+        conditions.append(models.FieldCondition(key=OWNER_FIELD, match=models.MatchValue(value=owner_id)))
+    flt = models.Filter(must=conditions)
     page, _ = with_retries(
         lambda: client.scroll(
             collection_name=collection,
@@ -430,6 +453,7 @@ def upsert_nodes(
     timings: dict[str, float] | None = None,
     file_hash: str | None = None,
     on_progress: Callable[[int, int, str], None] | None = None,
+    owner_id: str | None = None,
 ) -> int:
     """Embed and write nodes in batches, timing each phase.
 
@@ -444,7 +468,9 @@ def upsert_nodes(
     client = get_client()
     timings["qdrant_ensure"] = round(time.perf_counter() - started, 3)
 
-    meta = _document_meta(client, collection, graph_id)
+    meta = _document_meta(client, collection, graph_id, owner_id=owner_id)
+    if owner_id is not None:
+        meta[OWNER_FIELD] = owner_id
     if file_hash:
         meta = {**meta, DOC_HASH: file_hash}
 
@@ -479,7 +505,7 @@ def upsert_nodes(
         batch_vectors = vectors[start : start + write_batch]
         points = [
             models.PointStruct(
-                id=point_id(graph_id, node.key),
+                id=point_id(graph_id, node.key, owner_id=owner_id),
                 vector={SPARSE_VECTOR_NAME: vector},
                 payload={
                     GRAPH_FIELD: graph_id,
@@ -518,7 +544,10 @@ def upsert_nodes(
 
 
 def _name_matches(
-    query: str, limit: int, graph_ids: Sequence[str] | None = None
+    query: str,
+    limit: int,
+    graph_ids: Sequence[str] | None = None,
+    owner_id: str | None = None,
 ) -> list[SearchHit]:
     """Nodes whose label/key contains every meaningful word of the query.
 
@@ -536,7 +565,7 @@ def _name_matches(
 
     collection = ensure_collection()
     client = get_client()
-    records = _scroll(client, collection, graph_ids, 5000)
+    records = _scroll(client, collection, graph_ids, 5000, owner_id=owner_id)
     query_norm = _norm(query)
 
     scored: list[tuple[float, SearchHit]] = []
@@ -569,6 +598,7 @@ def retrieve_nodes(
     limit: int,
     graph_ids: Sequence[str] | None = None,
     neighbours: int | None = None,
+    owner_id: str | None = None,
 ) -> list[SearchHit]:
     """BM25 hits + exact-name hits + the nodes connected to them.
 
@@ -582,9 +612,9 @@ def retrieve_nodes(
         return []
 
     merged: dict[str, SearchHit] = {}
-    for hit in search_nodes(query, limit, graph_ids):
+    for hit in search_nodes(query, limit, graph_ids, owner_id=owner_id):
         merged[hit.uid] = hit
-    for hit in _name_matches(query, max(4, limit // 2), graph_ids):
+    for hit in _name_matches(query, max(4, limit // 2), graph_ids, owner_id=owner_id):
         current = merged.get(hit.uid)
         if current is None or hit.score > current.score:
             merged[hit.uid] = hit
@@ -598,7 +628,7 @@ def retrieve_nodes(
         return results
 
     try:
-        graph = fetch_graph(max(200, limit * 6), graph_ids)
+        graph = fetch_graph(max(200, limit * 6), graph_ids, owner_id=owner_id)
     except Exception as exc:
         print(f"[retrieval] neighbour expansion skipped: {exc}", flush=True)
         return results
@@ -657,7 +687,12 @@ def _hit(point) -> SearchHit:
     )
 
 
-def search_nodes(query: str, limit: int, graph_ids: Sequence[str] | None = None) -> list[SearchHit]:
+def search_nodes(
+    query: str,
+    limit: int,
+    graph_ids: Sequence[str] | None = None,
+    owner_id: str | None = None,
+) -> list[SearchHit]:
     collection = ensure_collection()
     client = get_client()
     vector = encode_query(query)
@@ -668,7 +703,7 @@ def search_nodes(query: str, limit: int, graph_ids: Sequence[str] | None = None)
                 collection_name=collection,
                 query=vector,
                 using=SPARSE_VECTOR_NAME,
-                query_filter=graph_filter(ids),
+                query_filter=graph_filter(ids, owner_id=owner_id),
                 limit=n,
                 with_payload=True,
             ),
@@ -692,14 +727,20 @@ def search_nodes(query: str, limit: int, graph_ids: Sequence[str] | None = None)
     return merged[: limit + len(graph_ids)]
 
 
-def _scroll(client: QdrantClient, collection: str, graph_ids: Sequence[str] | None, limit: int) -> list:
+def _scroll(
+    client: QdrantClient,
+    collection: str,
+    graph_ids: Sequence[str] | None,
+    limit: int,
+    owner_id: str | None = None,
+) -> list:
     records: list = []
     offset = None
     while len(records) < limit:
         page, offset = with_retries(
             lambda: client.scroll(
                 collection_name=collection,
-                scroll_filter=graph_filter(graph_ids),
+                scroll_filter=graph_filter(graph_ids, owner_id=owner_id),
                 limit=min(SCROLL_PAGE, limit - len(records)),
                 offset=offset,
                 with_payload=True,
@@ -777,10 +818,14 @@ def _build_graph(records: list) -> GraphResponse:
     return GraphResponse(nodes=nodes, edges=edges)
 
 
-def fetch_graph(limit: int, graph_ids: Sequence[str] | None = None) -> GraphResponse:
+def fetch_graph(
+    limit: int,
+    graph_ids: Sequence[str] | None = None,
+    owner_id: str | None = None,
+) -> GraphResponse:
     global _graph_fetch_cache
     now = time.time()
-    cache_key = (limit, tuple(sorted(graph_ids)) if graph_ids is not None else None)
+    cache_key = (owner_id, limit, tuple(sorted(graph_ids)) if graph_ids is not None else None)
     cached = _graph_fetch_cache.get(cache_key)
     if cached is not None and now - cached[0] < _GRAPH_FETCH_TTL:
         return cached[1]
@@ -792,12 +837,12 @@ def fetch_graph(limit: int, graph_ids: Sequence[str] | None = None) -> GraphResp
         collection = ensure_collection()
         client = get_client()
         if graph_ids is None:
-            res = _build_graph(_scroll(client, collection, None, limit))
+            res = _build_graph(_scroll(client, collection, None, limit, owner_id=owner_id))
         else:
             # The node limit applies per document so one big file doesn't hide the others.
             records: list = []
             for graph_id in graph_ids:
-                records.extend(_scroll(client, collection, [graph_id], limit))
+                records.extend(_scroll(client, collection, [graph_id], limit, owner_id=owner_id))
             res = _build_graph(records)
     except Exception as exc:
         if cached is not None and is_transient_error(exc):
@@ -809,10 +854,10 @@ def fetch_graph(limit: int, graph_ids: Sequence[str] | None = None) -> GraphResp
     return res
 
 
-def delete_graph_nodes(graph_id: str) -> int:
+def delete_graph_nodes(graph_id: str, owner_id: str | None = None) -> int:
     collection = ensure_collection()
     client = get_client()
-    flt = graph_filter([graph_id])
+    flt = graph_filter([graph_id], owner_id=owner_id)
     count = with_retries(
         lambda: client.count(collection_name=collection, count_filter=flt, exact=True).count,
         label="delete_count",
@@ -829,10 +874,30 @@ def delete_graph_nodes(graph_id: str) -> int:
     return count
 
 
-def clear_collection() -> int:
+def clear_collection(owner_id: str | None = None) -> int:
     global _last_ensured
     client = get_client()
     collection = ensure_collection()
+
+    if owner_id is not None:
+        flt = graph_filter(None, owner_id=owner_id)
+        count = with_retries(
+            lambda: client.count(collection_name=collection, count_filter=flt, exact=True).count,
+            label="clear_user_count",
+        )
+        if count > 0:
+            with_retries(
+                lambda: client.delete(
+                    collection_name=collection,
+                    points_selector=models.FilterSelector(filter=flt),
+                    wait=True,
+                ),
+                label="clear_user_nodes",
+            )
+        invalidate_caches()
+        registry.clear_graphs(owner_id=owner_id)
+        return count
+
     count = 0
     try:
         count = client.get_collection(collection).points_count or 0

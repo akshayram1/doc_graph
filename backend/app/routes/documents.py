@@ -3,10 +3,12 @@ import io
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
+from app.schemas import AuthUser
 from app.services import registry
+from app.services.auth import get_current_user
 from app.services.store import fetch_graph
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
@@ -81,9 +83,12 @@ def clear_all_uploaded_files() -> None:
 
 
 @router.get("/{graph_id}/preview")
-def get_document_preview(graph_id: str) -> dict[str, Any]:
+def get_document_preview(
+    graph_id: str,
+    user: AuthUser = Depends(get_current_user),
+) -> dict[str, Any]:
     """Returns rich metadata, extracted graph nodes, and file availability for previewing."""
-    graph = registry.get_graph(graph_id)
+    graph = registry.get_graph(graph_id, owner_id=user.id)
     if graph is None:
         raise HTTPException(status_code=404, detail="Document not found")
 
@@ -92,7 +97,7 @@ def get_document_preview(graph_id: str) -> dict[str, Any]:
     local_file = resolve_document_file(graph_id, filename)
 
     # Fetch graph nodes and edges from storage
-    graph_data = fetch_graph(limit=400, graph_ids=[graph_id])
+    graph_data = fetch_graph(limit=400, graph_ids=[graph_id], owner_id=user.id)
 
     # Compute type breakdown
     type_counts: dict[str, int] = {}
@@ -128,9 +133,12 @@ def get_document_preview(graph_id: str) -> dict[str, Any]:
 
 
 @router.get("/{graph_id}/file")
-def get_document_file(graph_id: str):
+def get_document_file(
+    graph_id: str,
+    user: AuthUser = Depends(get_current_user),
+):
     """Serves the raw document file (PDF or CSV) for in-browser rendering."""
-    graph = registry.get_graph(graph_id)
+    graph = registry.get_graph(graph_id, owner_id=user.id)
     if graph is None:
         raise HTTPException(status_code=404, detail="Document not found")
 
@@ -151,9 +159,12 @@ def get_document_file(graph_id: str):
 
 
 @router.get("/{graph_id}/csv-data")
-def get_csv_data(graph_id: str) -> dict[str, Any]:
+def get_csv_data(
+    graph_id: str,
+    user: AuthUser = Depends(get_current_user),
+) -> dict[str, Any]:
     """Parses and returns structured CSV data for interactive table preview."""
-    graph = registry.get_graph(graph_id)
+    graph = registry.get_graph(graph_id, owner_id=user.id)
     if graph is None:
         raise HTTPException(status_code=404, detail="Document not found")
 
@@ -182,9 +193,13 @@ def get_csv_data(graph_id: str) -> dict[str, Any]:
 
 
 @router.post("/{graph_id}/attach-file")
-async def attach_document_file(graph_id: str, file: UploadFile = File(...)) -> dict[str, Any]:
+async def attach_document_file(
+    graph_id: str,
+    file: UploadFile = File(...),
+    user: AuthUser = Depends(get_current_user),
+) -> dict[str, Any]:
     """Attaches a local original file (PDF/CSV) to an existing graph so the user can preview the visual document."""
-    graph = registry.get_graph(graph_id)
+    graph = registry.get_graph(graph_id, owner_id=user.id)
     if graph is None:
         raise HTTPException(status_code=404, detail="Document not found")
 

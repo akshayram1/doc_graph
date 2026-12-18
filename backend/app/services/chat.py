@@ -164,9 +164,14 @@ def build_context(
     return "\n\n".join(blocks)
 
 
-def shared_entities(graph_ids: Sequence[str], names: dict[str, str], limit: int) -> str:
+def shared_entities(
+    graph_ids: Sequence[str],
+    names: dict[str, str],
+    limit: int,
+    owner_id: str | None = None,
+) -> str:
     """Entities that show up in more than one selected document, for cross-document questions."""
-    graph = fetch_graph(limit, graph_ids)
+    graph = fetch_graph(limit, graph_ids, owner_id=owner_id)
     by_uid = {node.uid: node for node in graph.nodes}
     groups: dict[str, set[str]] = {}
     labels: dict[str, tuple[str, str]] = {}
@@ -216,9 +221,13 @@ def scope_note(
     )
 
 
-def overview_hits(graph_ids: Sequence[str], limit: int) -> list[SearchHit]:
+def overview_hits(
+    graph_ids: Sequence[str],
+    limit: int,
+    owner_id: str | None = None,
+) -> list[SearchHit]:
     """Broad sample of nodes for summary questions, balanced across documents."""
-    graph = fetch_graph(max(limit * 8, 160), graph_ids)
+    graph = fetch_graph(max(limit * 8, 160), graph_ids, owner_id=owner_id)
     degree: dict[str, int] = {}
     for edge in graph.edges:
         if edge.cross:
@@ -306,13 +315,14 @@ async def answer_question(
     limit: int,
     history: Sequence[ChatMessage] = (),
     graph_ids: Sequence[str] | None = None,
+    owner_id: str | None = None,
 ) -> ChatResponse:
     settings = get_settings()
 
     if not settings.api_keys:
         raise ChatNotConfigured("GROQ_API_KEY / GROQ_API_KEYS are not set")
 
-    all_graphs = registry.list_graphs()
+    all_graphs = registry.list_graphs(owner_id=owner_id)
     names = {g["id"]: g["name"] for g in all_graphs}
     dates = {g["id"]: g.get("created_at", "") for g in all_graphs}
 
@@ -328,18 +338,23 @@ async def answer_question(
     search_query = await contextualize_query(message, history)
 
     # 2. Search the knowledge graph: BM25 + exact names + one-hop neighbours
-    hits = retrieve_nodes(search_query, max(limit, settings.retrieval_limit), graph_ids)
+    hits = retrieve_nodes(
+        search_query,
+        max(limit, settings.retrieval_limit),
+        graph_ids,
+        owner_id=owner_id,
+    )
     valid_hits = [h for h in hits if h.score > 0.0]
     wants_overview = _SUMMARY_RE.search(message) and (
         not valid_hits or bool(re.search(r"\b(document|file|pdf|csv|paper|notes|upload)\b", message, re.IGNORECASE))
     )
     if wants_overview and graph_ids:
-        overview = overview_hits(graph_ids, max(limit, 24))
+        overview = overview_hits(graph_ids, max(limit, 24), owner_id=owner_id)
         if overview:
             valid_hits = overview
     context = build_context(valid_hits, names)
     if graph_ids and len(graph_ids) > 1:
-        shared = shared_entities(graph_ids, names, settings.graph_node_limit)
+        shared = shared_entities(graph_ids, names, settings.graph_node_limit, owner_id=owner_id)
         if shared:
             context = f"{context}\n\nEntities that appear in more than one selected document:\n{shared}".strip()
 

@@ -200,3 +200,19 @@ class UploadJobStatus(BaseModel):
     error: str | None = None
     result: UploadResponse | None = None
     debug: list[str] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------- auth
+
+
+class AuthUser(BaseModel):
+    id: str
+    email: str
+    name: str
+    picture: str = ""
+
+
+class AuthStatusResponse(BaseModel):
+    authenticated: bool
+    oauth_configured: bool
+    user: AuthUser | None = None

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, type ChangeEvent } from 'react';
+import { useAuth } from '@/components/AuthProvider';
 import {
   useProfileAndTasks,
   DEFAULT_AVATARS,
@@ -31,6 +32,20 @@ export default function TaskDashboardPanel({
     resetToProjectTasks,
     clearAllTasks,
   } = useProfileAndTasks();
+  const { user, logout } = useAuth();
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const effectiveName = user?.name || profile.name;
+  const effectiveAvatar =
+    !avatarFailed && user?.picture ? user.picture : profile.avatar;
+
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    onClose();
+    await logout();
+  };
 
   const [activeTab, setActiveTab] = useState<Tab>('profile');
   const [filter, setFilter] = useState<TaskCategory>('all');
@@ -200,9 +215,11 @@ export default function TaskDashboardPanel({
             <div className="task-profile-card">
               <div className="task-avatar-wrapper">
                 <img
-                  src={profile.avatar}
-                  alt={profile.name}
+                  src={effectiveAvatar}
+                  alt={effectiveName}
                   className="task-avatar-img"
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarFailed(true)}
                 />
                 <button
                   type="button"
@@ -226,12 +243,19 @@ export default function TaskDashboardPanel({
                   tabIndex={0}
                   title="Click to edit name"
                 >
-                  <h2 className="task-profile-name">{profile.name}</h2>
+                  <h2 className="task-profile-name">{effectiveName}</h2>
                   <span className="task-name-edit-icon" aria-hidden>✎</span>
                 </div>
+                {user?.email && (
+                  <p className="muted tiny" style={{ margin: '2px 0 6px 0', wordBreak: 'break-all' }}>
+                    {user.email}
+                  </p>
+                )}
                 <div className="task-status-row">
                   <span className="task-status-dot" />
-                  <span className="task-status-text">{profile.status || 'Active'}</span>
+                  <span className="task-status-text">
+                    {user ? 'Signed in with Google' : profile.status || 'Active'}
+                  </span>
                 </div>
               </div>
             </div>
@@ -245,20 +269,38 @@ export default function TaskDashboardPanel({
               </div>
               <div className="dash-field-row">
                 <span className="dash-field-lbl">Display Name:</span>
-                <span className="dash-field-val">{profile.name}</span>
+                <span className="dash-field-val">{effectiveName}</span>
               </div>
+              {user?.email && (
+                <div className="dash-field-row">
+                  <span className="dash-field-lbl">Google Email:</span>
+                  <span className="dash-field-val">{user.email}</span>
+                </div>
+              )}
               <div className="dash-field-row">
                 <span className="dash-field-lbl">Status:</span>
-                <span className="dash-field-val">{profile.status || 'Active'}</span>
+                <span className="dash-field-val">{user ? 'Authenticated (JWT Session)' : profile.status || 'Active'}</span>
               </div>
               <div className="dash-field-row">
                 <span className="dash-field-lbl">Role:</span>
-                <span className="dash-field-val">Local Knowledge Engineer</span>
+                <span className="dash-field-val">Knowledge Graph Workspace Owner</span>
               </div>
               <div className="dash-field-row">
                 <span className="dash-field-lbl">Activity Logged:</span>
                 <span className="dash-field-val">{tasks.length} total tasks</span>
               </div>
+              {user && (
+                <div style={{ marginTop: 14, display: 'flex', justifyContent: 'flex-end' }}>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-danger"
+                    onClick={() => void handleLogout()}
+                    disabled={loggingOut}
+                  >
+                    {loggingOut ? 'Logging out…' : 'Log out'}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -445,7 +487,7 @@ export default function TaskDashboardPanel({
                 <span className="dash-field-lbl">Model:</span>
                 <span className="dash-field-val">Gemini 2.5 Flash Graph Extractor</span>
               </div>
-              <div style={{ marginTop: 14 }}>
+              <div style={{ marginTop: 14, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   className="btn btn-sm btn-danger"
@@ -459,6 +501,16 @@ export default function TaskDashboardPanel({
                 >
                   Reset Local Storage
                 </button>
+                {user && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost"
+                    onClick={() => void handleLogout()}
+                    disabled={loggingOut}
+                  >
+                    {loggingOut ? 'Logging out…' : 'Log out'}
+                  </button>
+                )}
               </div>
             </div>
           </div>

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { DM_Sans, JetBrains_Mono, Playfair_Display } from 'next/font/google';
+import AuthProvider from '@/components/AuthProvider';
 import ToastHost from '@/components/ToastHost';
 import './globals.css';
 import './studio.css';
@@ -52,7 +53,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             `,
           }}
         />
-        {children}
+        <AuthProvider>{children}</AuthProvider>
         <ToastHost />
       </body>
     </html>

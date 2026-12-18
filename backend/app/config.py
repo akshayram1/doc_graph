@@ -1,10 +1,13 @@
 import re
+import secrets
 from functools import lru_cache
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT_ENV = Path(__file__).resolve().parents[2] / ".env"
+_EPHEMERAL_AUTH_SECRET = secrets.token_hex(32)
+_WARNED_EPHEMERAL_SECRET = False
 
 
 class Settings(BaseSettings):
@@ -13,6 +16,13 @@ class Settings(BaseSettings):
     backend_host: str = "127.0.0.1"
     backend_port: int = 8000
     frontend_origin: str = "http://localhost:3000"
+
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_redirect_uri: str = "http://localhost:3000/api/auth/callback"
+    auth_secret: str = ""
+    auth_session_ttl_seconds: int = 604800
+    auth_cookie_name: str = "gm_session"
 
     qdrant_url: str = ""
     qdrant_api_key: str = ""
@@ -86,6 +96,25 @@ class Settings(BaseSettings):
     def chunk_overlap(self) -> int:
         overlap = max(0, int(self.extraction_chunk_overlap))
         return min(overlap, max(0, int(self.extraction_chunk_chars) // 3))
+
+    @property
+    def oauth_configured(self) -> bool:
+        return bool(self.google_client_id.strip() and self.google_client_secret.strip())
+
+    @property
+    def resolved_auth_secret(self) -> str:
+        global _WARNED_EPHEMERAL_SECRET
+        secret = self.auth_secret.strip()
+        if secret:
+            return secret
+        if not _WARNED_EPHEMERAL_SECRET:
+            _WARNED_EPHEMERAL_SECRET = True
+            print(
+                "[auth] WARNING: AUTH_SECRET is not set in .env; using an ephemeral secret "
+                "(sessions will reset on backend restart).",
+                flush=True,
+            )
+        return _EPHEMERAL_AUTH_SECRET
 
 
 @lru_cache

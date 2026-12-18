@@ -20,7 +20,21 @@ export type BackendStatus = {
   qdrant_nodes_count?: number;
   qdrantConfigured?: boolean;
   chatConfigured?: boolean;
+  oauthConfigured?: boolean;
   maxUploadMb?: number;
+};
+
+export type AuthUser = {
+  id: string;
+  email: string;
+  name: string;
+  picture: string;
+};
+
+export type AuthStatus = {
+  authenticated: boolean;
+  oauth_configured: boolean;
+  user: AuthUser | null;
 };
 
 /** One uploaded document = one graph. */
@@ -206,6 +220,15 @@ async function request<T>(path: string, init?: RequestInit, options?: { noCache?
       );
     }
     if (!response.ok) {
+      if (
+        response.status === 401 &&
+        typeof window !== 'undefined' &&
+        !path.startsWith('/api/auth/') &&
+        !window.location.pathname.startsWith('/login')
+      ) {
+        clearClientApiCache();
+        window.location.assign('/login?error=session_expired');
+      }
       throw await readError(response);
     }
     const data = await response.json();
@@ -237,6 +260,17 @@ export async function getBackendStatus(): Promise<BackendStatus | null> {
   } catch {
     return null;
   }
+}
+
+// ---------------------------------------------------------------- auth
+
+export const getAuthStatus = () => request<AuthStatus>('/api/auth/status', undefined, { noCache: true });
+
+export const getCurrentUser = () => request<AuthUser>('/api/auth/me', undefined, { noCache: true });
+
+export async function logoutAuth(): Promise<void> {
+  clearClientApiCache();
+  await request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' });
 }
 
 // ---------------------------------------------------------------- graphs

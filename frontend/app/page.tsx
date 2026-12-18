@@ -107,6 +107,12 @@ export default function Home() {
   }, []);
 
   const loading = graphs === null || chats === null;
+  const latestGraph =
+    graphs && graphs.length > 0
+      ? [...graphs]
+          .filter((g) => g.node_count > 0)
+          .sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at))[0] ?? null
+      : null;
 
   const container: Variants = {
     hidden: {},
@@ -199,10 +205,12 @@ export default function Home() {
           >
             <div className="hero-graph-card">
               <div className="hero-graph-head">
-                <span className="mono-label">Live preview</span>
+                <span className="mono-label">
+                  {latestGraph ? `Live preview · ${latestGraph.name}` : 'Live preview'}
+                </span>
                 <span className="hero-graph-note">Hover to highlight · click to explore</span>
               </div>
-              <HeroGraph />
+              <HeroGraph graphs={graphs} loading={loading} />
             </div>
           </motion.div>
         </section>
